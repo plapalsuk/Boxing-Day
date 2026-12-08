@@ -128,14 +128,16 @@ section.cc.cur{border-color:var(--gold2);box-shadow:0 0 0 4px var(--bg),0 0 0 6p
 .cc h3{font:700 18px "Barlow Condensed",sans-serif;color:var(--gold2);margin:16px 0 6px}
 .say{background:var(--card2);border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:10px 12px;margin:10px 0;font-size:18px;font-style:italic}
 .say::before{content:"Say: ";font-style:normal;font-weight:600;color:var(--gold2)}
-.ipad{font:600 16px "Barlow Condensed",sans-serif;color:#2a1300;background:var(--gold);border-radius:10px;padding:6px 10px;margin:8px 0;display:block}
-.ipad::before{content:"GO: "}
+.ipad{font:600 17px "Barlow Condensed",sans-serif;color:#2a1300;background:var(--gold);border-radius:10px;padding:8px 12px;margin:8px 0;display:block;width:100%;text-align:left;min-height:46px}
+.ipad::before{content:"\25B6  GO: "}
+.ipad:active{background:var(--gold2)}
+.ipad.sent{outline:3px solid #fff}
 ul.rules{margin:6px 0;padding-left:1.2em}ul.rules li{margin:3px 0}
 ol.q{list-style:none;margin:6px 0;padding:0;counter-reset:q}
 ol.q li{counter-increment:q}
 ol.q button{width:100%;text-align:left;display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;background:transparent;border-radius:12px;padding:10px 6px;min-height:48px;font:500 19px/1.3 Barlow,sans-serif;border-bottom:1px solid var(--line)}
 ol.q button::before{content:counter(q);font:700 22px "Barlow Condensed",sans-serif;color:var(--gold);text-align:right}
-ol.q button small{display:block;font-size:15px;color:var(--dim);margin-top:2px}
+ol.q button small{grid-column:2;display:block;font-size:15px;color:var(--dim);margin-top:2px}
 ol.q button.done{opacity:.4;text-decoration:line-through}
 ol.q.spare button::before{color:var(--dim)}
 .note{font-size:14px;color:var(--dim)}
@@ -394,7 +396,8 @@ const CARDS=[
 <ol class="q" data-k="sayit">
 <li><button>The Three Musketeers</button></li><li><button>A chip off the old block</button></li><li><button>An inside job</button></li><li><button>Back to the Future</button></li><li><button>Dolly Mixture</button></li><li><button>Forgive and forget</button></li><li><button>French kiss</button></li><li><button>Ice Cube</button></li><li><button>Keeping an eye on things</button></li><li><button>On the right track</button></li>
 </ol>
-<span class="ipad">End of rounds, then End Say It Before They Do</span>`},
+<span class="ipad">End of rounds (last clue fades out)</span>
+<span class="ipad">End Say It Before They Do</span>`},
 {id:'dance',t:'Dance Off',n:'Game 5',html:`
 <span class="ipad">Dance Off (holding screen, bed music goes quiet)</span>
 <div class="say">Time to show us your moves! Each team sends up their best dancers. When the music plays, you dance! The loudest cheer from the room wins.</div>
@@ -712,6 +715,7 @@ function onRemoteCmd(rid,cmds){
     else if(m.t==='skip') skip();
     else if(m.t==='back') setNext(next-1);
     else if(m.t==='jump') setNext(+m.a||0);
+    else if(m.t==='fire'){ setNext(+m.a||0); go(); }
     else if(m.t==='scores') setScores(!!m.a);
   }
   if(did){ const ks=Object.keys(acks); if(ks.length>6) delete acks[ks[0]]; pushState(); }
@@ -741,7 +745,7 @@ document.body.className='remote';
 $('showView').classList.add('hide'); $('remote').classList.remove('hide');
 let code=lsGet('gs-rcode')||'', rid=lsGet('gs-rid'); if(!rid){ rid=Math.random().toString(36).slice(2,12); lsSet('gs-rid',rid); }
 let room=null, show=null, cmds=[], seq=Date.now();
-const tok=h=>h.replace(/\{A\}/g,`<span class="tn a">${esc(tA())}</span>`).replace(/\{B\}/g,`<span class="tn b">${esc(tB())}</span>`).replace(/\{TITLE\}/g,esc(tTitle()));
+const tok=h=>h.replace(/<span class="ipad">([^<]*)<\/span>/g,(m,x)=>`<button class="ipad">${x}</button>`).replace(/\{A\}/g,`<span class="tn a">${esc(tA())}</span>`).replace(/\{B\}/g,`<span class="tn b">${esc(tB())}</span>`).replace(/\{TITLE\}/g,esc(tTitle()));
 const done=lsGet('gs-done')||{};
 function drawCards(){
   $('chips').innerHTML=CARDS.map(g=>`<a href="#remote" data-c="${g.id}">${esc(g.t)}</a>`).join('');
@@ -784,6 +788,14 @@ function send(t,a){
 setInterval(()=>{ const n=Date.now(), before=cmds.length; cmds=cmds.filter(m=>n-m.at<=6000); if(cmds.length!==before){ msg('That didn’t reach the iPad. Check it’s awake and online.'); pushRemote(); } },1000);
 function msg(t){ $('rMsg').textContent=t; }
 $('rGo').addEventListener('click',()=>send('go'));
+const norm=s=>s.toLowerCase().replace(/[\u2018\u2019']/g,"'").trim();
+$('cards').addEventListener('click',e=>{
+  const b=e.target.closest('button.ipad'); if(!b) return;
+  const want=norm(b.textContent.split(' (')[0]);
+  const hits=C.map((c,i)=>norm(c.n)===want?i:-1).filter(i=>i>=0); if(!hits.length) return;
+  const from=show?+show.next||0:0; const i=hits.find(i=>i>=from); const idx=i===undefined?hits[0]:i;
+  send('fire',idx); b.classList.add('sent'); setTimeout(()=>b.classList.remove('sent'),800);
+});
 $('rBvDown').addEventListener('click',()=>setTeams({bv:T.bv-1}));
 $('rBvUp').addEventListener('click',()=>setTeams({bv:T.bv+1}));
 $('rBack').addEventListener('click',()=>send('back'));
