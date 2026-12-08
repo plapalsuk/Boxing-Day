@@ -515,7 +515,7 @@ $('loadBtn').addEventListener('click', async()=>{
   if(stage==='idle'){
     initAudio(); stage='loading';
     $('loadBtn').disabled=true; $('loadBtn').textContent='Loading';
-    missing=await loadAll();
+    missing=await loadAll(); await decodeBed();
     stage='loaded'; $('loadBtn').disabled=false; $('loadBtn').textContent='Tap to begin';
     $('progTxt').textContent=missing.length?'Loaded, but some files are missing: '+missing.join(', '):'Everything is loaded.';
   } else if(stage==='loaded'){
@@ -527,58 +527,78 @@ $('loadBtn').addEventListener('click', async()=>{
   }
 });
 
-/* audio */
-const tracks={}, chans={}, BED='circus-bed-loop.mp3';
+/* audio
+   Everything except the bed plays through plain <audio> elements, one per channel. Each element is
+   unlocked with a silent sound in the "Tap to begin" tap, so later plays work even from the phone.
+   The bed is decoded into Web Audio so it can loop cleanly and change volume on iPads (iOS ignores
+   element volume). A silent looping element keeps the iPad's audio session in playback mode, so the
+   bed isn't muted by the mute setting. */
+const chans={}, pool={}, BED='circus-bed-loop.mp3';
+function silentWav(){ const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'})); }
+const SIL=silentWav();
 function initAudio(){
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
-  try{ const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC(); const b=ctx.createBuffer(1,1,22050), s=ctx.createBufferSource(); s.buffer=b; s.connect(ctx.destination); s.start(0); ctx.resume(); }catch(e){ ctx=null; }
+  try{ const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC(); const b=ctx.createBuffer(1,1,22050), s=ctx.createBufferSource(); s.buffer=b; s.connect(ctx.destination); s.start(0); if(ctx.resume) ctx.resume(); }catch(e){ ctx=null; }
 }
 const dbToG=db=>db<=-90?0:Math.pow(10,db/20);
-function track(f){
-  if(tracks[f]) return tracks[f];
-  const el=new Audio(); el.preload='auto'; el.src=urls[f]||''; el.playsInline=true;
-  const t={el,f,gain:null,tok:0,playing:false};
-  if(ctx){ try{ const src=ctx.createMediaElementSource(el); t.gain=ctx.createGain(); src.connect(t.gain).connect(ctx.destination);}catch(e){t.gain=null;} }
-  if(f===BED) el.loop=true;
-  el.addEventListener('ended',()=>{t.playing=false;});
-  return tracks[f]=t;
+function chEl(ch){
+  if(pool[ch]) return pool[ch];
+  const el=document.createElement('audio'); el.preload='auto'; el.setAttribute('playsinline',''); el.setAttribute('x-webkit-airplay','deny'); document.body.appendChild(el);
+  return pool[ch]={el,tok:0,f:null};
 }
-/* iOS only lets a sound start without a tap if it has played once from a tap: play every file silently now */
 function prime(){
-  if(ctx&&ctx.state!=='running') ctx.resume();
-  Object.keys(MEDIA).filter(f=>f.endsWith('.mp3')&&urls[f]).forEach(f=>{
-    const t=track(f); setLevel(t,0,0); t.el.muted=true;
-    const p=t.el.play(); const stop=()=>{ if(!t.playing){ t.el.pause(); try{t.el.currentTime=0;}catch(e){} } t.el.muted=false; };
-    if(p&&p.then) p.then(stop,stop); else stop();
+  if(ctx&&ctx.state!=='running'&&ctx.resume) ctx.resume();
+  ['intro','game','timer','win','bed','keep'].forEach(ch=>{
+    const p=chEl(ch), el=p.el; el.src=SIL; el.loop=(ch==='keep'); el.volume=1;
+    const pr=el.play(); if(ch!=='keep'&&pr&&pr.then) pr.then(()=>{ if(p.f===null) el.pause(); },()=>{});
   });
-  if(urls['1-minute-timer-circus-720p.mp4']){ vid.src=urls['1-minute-timer-circus-720p.mp4']; const p=vid.play(); const s=()=>{vid.pause();}; if(p&&p.then)p.then(s,s); }
+  if(urls['1-minute-timer-circus-720p.mp4']){ vid.src=urls['1-minute-timer-circus-720p.mp4']; const pr=vid.play(); const s=()=>{vid.pause();}; if(pr&&pr.then)pr.then(s,s); }
 }
-function setLevel(t,g,dur,stopAfter){
-  const tok=++t.tok;
-  if(t.gain){ const now=ctx.currentTime, p=t.gain.gain, cur=p.value; p.cancelScheduledValues(now); p.setValueAtTime(cur,now); if(dur>0) p.linearRampToValueAtTime(g,now+dur); else p.setValueAtTime(g,now); }
-  else { const from=t.el.volume, t0=performance.now(); const step=()=>{ if(tok!==t.tok) return; const k=dur>0?Math.min(1,(performance.now()-t0)/(dur*1000)):1; t.el.volume=from+(g-from)*k; if(k<1) requestAnimationFrame(step); }; step(); }
-  if(stopAfter) setTimeout(()=>{ if(tok===t.tok){ t.el.pause(); t.playing=false; } }, dur*1000+30);
+function rampVol(p,to,dur,stopAfter){
+  const tok=++p.tok, el=p.el, from=el.volume, t0=performance.now();
+  const step=()=>{ if(tok!==p.tok) return; const k=dur>0?Math.min(1,(performance.now()-t0)/(dur*1000)):1; try{el.volume=Math.max(0,Math.min(1,from+(to-from)*k));}catch(e){} if(k<1) requestAnimationFrame(step); };
+  step();
+  if(stopAfter) setTimeout(()=>{ if(tok===p.tok){ el.pause(); p.f=null; } }, dur*1000+30);
 }
-function play(f,db){
-  const t=track(f); if(!urls[f]) return null;
-  if(ctx&&ctx.state!=='running') ctx.resume();
-  try{t.el.currentTime=0;}catch(e){}
-  t.el.muted=false; setLevel(t,dbToG(db||0),0);
-  const p=t.el.play(); if(p&&p.catch) p.catch(()=>{});
-  t.playing=true; return t;
+function playCh(ch,f){
+  if(!urls[f]) return;
+  if(ctx&&ctx.state!=='running'&&ctx.resume) ctx.resume();
+  const p=chEl(ch), el=p.el; p.tok++;
+  if(p.f!==f||el.src!==urls[f]) el.src=urls[f];
+  el.loop=false; el.muted=false; try{el.volume=1;}catch(e){} try{el.currentTime=0;}catch(e){}
+  p.f=f; chans[ch]=f;
+  const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{});
 }
-function fadeOutFile(f,dur){ const t=tracks[f]; if(t&&t.playing) setLevel(t,0,dur,true); }
-function fadeChan(ch,dur){ const f=chans[ch]; if(f){ fadeOutFile(f,dur); delete chans[ch]; } }
-let bedLevel=null;
+function fadeChan(ch,dur){ const p=pool[ch]; if(p&&p.f){ rampVol(p,0,dur,true); } delete chans[ch]; }
+/* bed */
+let bedBuf=null, bedSrc=null, bedGain=null, bedOn=false, bedLevel=null;
+async function decodeBed(){
+  if(!ctx||!urls[BED]) return;
+  try{
+    const ab=await (await fetch(urls[BED])).arrayBuffer();
+    bedBuf=await new Promise((ok,no)=>{ const pr=ctx.decodeAudioData(ab,ok,no); if(pr&&pr.then) pr.then(ok,no); });
+    bedGain=ctx.createGain(); bedGain.gain.value=0; bedGain.connect(ctx.destination);
+  }catch(e){ bedBuf=null; }
+}
 const bedMul=()=>Math.pow(T.bv/10,2);
+function gainTo(g,dur){ const now=ctx.currentTime,p=bedGain.gain; p.cancelScheduledValues(now); p.setValueAtTime(p.value,now); if(dur>0) p.linearRampToValueAtTime(g,now+dur); else p.setValueAtTime(g,now); }
 function bed(level,dur){
-  const t=track(BED);
-  if(level==='off'){ bedLevel=null; fadeOutFile(BED,dur); return; }
-  if(!t.playing) play(BED,-99);
-  bedLevel=level; setLevel(t,dbToG(level)*bedMul(),dur);
+  if(bedBuf){
+    if(ctx.state!=='running'&&ctx.resume) ctx.resume();
+    if(level==='off'){ bedLevel=null; if(bedOn){ gainTo(0,dur); const s=bedSrc; setTimeout(()=>{ if(bedSrc===s&&bedLevel===null){ try{s.stop()}catch(e){} bedSrc=null; bedOn=false; } },dur*1000+60); } return; }
+    if(!bedOn){ bedSrc=ctx.createBufferSource(); bedSrc.buffer=bedBuf; bedSrc.loop=true; bedSrc.connect(bedGain); gainTo(0,0); bedSrc.start(0); bedOn=true; }
+    bedLevel=level; gainTo(dbToG(level)*bedMul(),dur); return;
+  }
+  /* fallback without Web Audio: an element; iPads can't change its volume, so ducking mutes it */
+  const p=chEl('bed');
+  if(level==='off'){ bedLevel=null; if(p.f) rampVol(p,0,dur,true); return; }
+  if(!p.f||p.el.paused){ if(!urls[BED]) return; p.el.src=urls[BED]; p.f=BED; p.el.loop=true; try{p.el.volume=0;}catch(e){} const pr=p.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }
+  bedLevel=level; p.el.muted=level<=-40; rampVol(p,Math.min(1,dbToG(level)*bedMul()),dur);
 }
 let lastBv=T.bv;
-teamHooks.push(()=>{ if(T.bv!==lastBv){ lastBv=T.bv; const t=tracks[BED]; if(t&&t.playing&&bedLevel!==null) setLevel(t,dbToG(bedLevel)*bedMul(),.4); } });
+teamHooks.push(()=>{ if(T.bv!==lastBv){ lastBv=T.bv; if(bedLevel!==null) bed(bedLevel,.4); } });
 
 /* screen */
 let front=bgA, cur=null;
@@ -618,8 +638,8 @@ function fire(i){
   if(c.bed!==undefined) bed(c.bed, c.bedFade!==undefined?c.bedFade:3);
   if(c.fadeOut) c.fadeOut.forEach(ch=>fadeChan(ch,3));
   if(c.play){
-    const same=chans[c.ch]===c.play && tracks[c.play] && tracks[c.play].playing;
-    if(!(c.keepIfPlaying&&same)){ if(chans[c.ch]&&chans[c.ch]!==c.play) fadeOutFile(chans[c.ch],.15); play(c.play,0); chans[c.ch]=c.play; }
+    const p=pool[c.ch], same=p&&p.f===c.play&&!p.el.paused;
+    if(!(c.keepIfPlaying&&same)) playCh(c.ch,c.play);
   }
   if(c.bg!==undefined) showBg(c.bg, c.bgFade||0);
   if(c.ov!==undefined) showOv(c.ov, c.ovFade||0); else if(c.bg!==undefined && c.bg!==SH) showOv(null,c.bgFade||0);
@@ -631,7 +651,7 @@ function fire(i){
   renderList(); updateInfo();
 }
 vid.addEventListener('ended',()=>{ vid.style.transitionDuration='.5s'; vid.style.opacity=0; });
-function fadeAll(){ timers.forEach(clearTimeout); timers=[]; Object.values(tracks).forEach(t=>{ if(t.playing) setLevel(t,0,2,true); }); for(const k in chans) delete chans[k]; vid.pause(); pushState(); }
+function fadeAll(){ timers.forEach(clearTimeout); timers=[]; ['intro','game','timer','win'].forEach(ch=>fadeChan(ch,2)); bed('off',2); vid.pause(); pushState(); }
 const go=()=>{ if(stage==='ready'&&next<C.length) fire(next); };
 const skip=()=>{ const g=C[next]&&C[next].g; let j=next; while(C[j]&&C[j].g===g) j++; next=j; renderList(); updateInfo(); };
 const setNext=i=>{ next=Math.max(0,Math.min(C.length,i)); renderList(); updateInfo(); };
@@ -645,7 +665,7 @@ function updateInfo(){
   $('go').disabled = !c || stage!=='ready';
   pushState();
 }
-function nowPlaying(){ for(const ch of ['game','timer','win','intro']){ const f=chans[ch], t=f&&tracks[f]; if(t&&t.playing&&!t.el.paused&&t.el.duration) return t; } return null; }
+function nowPlaying(){ for(const ch of ['game','timer','win','intro']){ const p=pool[ch]; if(p&&p.f&&!p.el.paused&&p.el.duration) return {f:p.f,el:p.el}; } return null; }
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 let nowTxt='', nowPct=0;
 setInterval(()=>{
