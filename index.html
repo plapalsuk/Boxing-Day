@@ -131,6 +131,11 @@ section.cc.cur{border-color:var(--gold2);box-shadow:0 0 0 4px var(--bg),0 0 0 6p
 .ipad{font:600 17px "Barlow Condensed",sans-serif;color:#2a1300;background:var(--gold);border-radius:10px;padding:8px 12px;margin:8px 0;display:block;width:100%;text-align:left;min-height:46px}
 .ipad::before{content:"\25B6  GO: "}
 .ipad:active{background:var(--gold2)}
+.sbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px 0 10px 2.6em;border-bottom:1px solid var(--line)}
+ol.q .sbtns button.ipad.mini{display:block;margin:0;min-height:44px;padding:6px 4px;font:600 16px "Barlow Condensed",sans-serif;text-align:center;background:var(--gold);color:#2a1300;border-radius:10px;border:0}ol.q .sbtns button.ipad.mini::before{content:"\25B6  ";font:inherit;color:inherit}
+ol.q button>*{grid-column:2}
+ol[data-k="bottle"] li>button{border-bottom:0}
+ol.q button.pic::after{content:"\25B6  Show";grid-column:2;justify-self:start;margin-top:6px;font:600 15px "Barlow Condensed",sans-serif;background:var(--gold);color:#2a1300;border-radius:8px;padding:4px 10px}
 .ipad.sent{outline:3px solid #fff}
 ul.rules{margin:6px 0;padding-left:1.2em}ul.rules li{margin:3px 0}
 ol.q{list-style:none;margin:6px 0;padding:0;counter-reset:q}
@@ -770,8 +775,10 @@ const done=lsGet('gs-done')||{};
 function drawCards(){
   $('chips').innerHTML=CARDS.map(g=>`<a href="#remote" data-c="${g.id}">${esc(g.t)}</a>`).join('');
   $('cards').innerHTML=CARDS.map(g=>`<section class="box cc" id="c-${g.id}"><div class="num">${g.n}</div><h2>${esc(g.t)}</h2>${tok(g.html)}</section>`).join('');
-  document.querySelectorAll('ol.q').forEach(ol=>[...ol.querySelectorAll('button')].forEach((b,i)=>{ const id=ol.dataset.k+'-'+i; if(done[id]) b.classList.add('done');
-    b.addEventListener('click',()=>{ b.classList.toggle('done'); done[id]=b.classList.contains('done'); lsSet('gs-done',done); }); }));
+  document.querySelectorAll('ol[data-k="bottle"] > li').forEach((li,i)=>li.insertAdjacentHTML('beforeend',`<div class="sbtns"><button class="ipad mini" data-fire="Song ${i+1} · clip">Clip</button><button class="ipad mini" data-fire="Song ${i+1} · reveal">Reveal</button><button class="ipad mini" data-fire="Song ${i+1} · sing-along">Sing-along</button></div>`));
+  document.querySelectorAll('ol[data-k="sayit"] > li > button').forEach((b,i)=>{ b.dataset.fire=`Round ${i+1}`; b.classList.add('pic'); });
+  document.querySelectorAll('ol.q').forEach(ol=>[...ol.querySelectorAll(':scope > li > button')].forEach((b,i)=>{ const id=ol.dataset.k+'-'+i; if(done[id]) b.classList.add('done');
+    b.addEventListener('click',()=>{ if(b.dataset.fire) b.classList.add('done'); else b.classList.toggle('done'); done[id]=b.classList.contains('done'); lsSet('gs-done',done); }); }));
   curCard=''; markCard();
 }
 $('chips').addEventListener('click',e=>{ const a=e.target.closest('a[data-c]'); if(!a) return; e.preventDefault(); $('c-'+a.dataset.c).scrollIntoView({behavior:'smooth'}); });
@@ -810,6 +817,8 @@ function msg(t){ $('rMsg').textContent=t; }
 $('rGo').addEventListener('click',()=>send('go'));
 const norm=s=>s.toLowerCase().replace(/[\u2018\u2019']/g,"'").trim();
 $('cards').addEventListener('click',e=>{
+  const f=e.target.closest('button[data-fire]');
+  if(f){ const idx=C.findIndex(c=>c.n===f.dataset.fire); if(idx>=0){ send('fire',idx); f.classList.add('sent'); setTimeout(()=>f.classList.remove('sent'),800); } return; }
   const b=e.target.closest('button.ipad'); if(!b) return;
   const want=norm(b.textContent.split(' (')[0]);
   const hits=C.map((c,i)=>norm(c.n)===want?i:-1).filter(i=>i>=0); if(!hits.length) return;
