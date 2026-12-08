@@ -152,6 +152,7 @@ ol.q.spare button::before{color:var(--dim)}
 .fields{display:grid;gap:10px}
 .fields label{display:grid;gap:4px;font:600 15px "Barlow Condensed",sans-serif;color:var(--dim)}
 .rowbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bvrow{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:8px}.bvrow span{font:600 16px "Barlow Condensed",sans-serif;text-align:center}.bvrow .sm{min-height:50px;font:600 17px "Barlow Condensed",sans-serif}
 </style>
 </head>
 <body class="show">
@@ -188,6 +189,8 @@ ol.q.spare button::before{color:var(--dim)}
     <div class="trow"><i class="ta"></i><input id="iA" maxlength="28" aria-label="Team 1 name" autocomplete="off"><button data-t="a" data-d="-1" aria-label="Team 1 minus one">−</button><output id="iSA">0</output><button data-t="a" data-d="1" aria-label="Team 1 plus one">+</button></div>
     <div class="trow"><i class="tb"></i><input id="iB" maxlength="28" aria-label="Team 2 name" autocomplete="off"><button data-t="b" data-d="-1" aria-label="Team 2 minus one">−</button><output id="iSB">0</output><button data-t="b" data-d="1" aria-label="Team 2 plus one">+</button></div>
   </div>
+  <div class="gh">Background music</div>
+  <div class="trow"><i></i><span class="nowLine" id="iBv" style="align-self:center">100%</span><button data-bv="-1" aria-label="Background music quieter">−</button><output></output><button data-bv="1" aria-label="Background music louder">+</button></div>
   <div class="gh">Phone remote <small id="remoteState">not connected</small></div>
   <p class="nowLine" style="white-space:normal">On your phone, open this same link with <b>#remote</b> on the end and enter the code <span class="code" id="codeShow">----</span></p>
   <div id="cueList"></div>
@@ -230,6 +233,7 @@ ol.q.spare button::before{color:var(--dim)}
         <button class="sm" id="rScores">Scores on TV</button><button class="sm stop" id="rStop">Fade all sound</button>
       </div>
       <div id="rMsg"></div>
+      <div class="bvrow"><button class="sm" id="rBvDown" aria-label="Background music quieter">− Quieter</button><span id="rBv">Background music 100%</span><button class="sm" id="rBvUp" aria-label="Background music louder">Louder +</button></div>
       <details class="cl"><summary>Jump to a cue</summary><div id="rList"></div></details>
     </div>
     <div class="box">
@@ -262,12 +266,12 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const IS_REMOTE = location.hash==='#remote';
 
 /* ---------- shared team state (versioned so phone and iPad agree) ---------- */
-let T = Object.assign({v:0,title:'Boxing Day Bonanza',a:'Team 1',b:'Team 2',sa:0,sb:0}, lsGet('gs-teams')||{});
+let T = Object.assign({v:0,title:'Boxing Day Bonanza',a:'Team 1',b:'Team 2',sa:0,sb:0,bv:10}, lsGet('gs-teams')||{});
 const teamHooks=[];
 function setTeams(patch,fromPeer){
   if(fromPeer){ if(!(patch.v>T.v)) return; T=Object.assign({},T,patch); }
   else { T=Object.assign({},T,patch,{v:T.v+1}); }
-  T.sa=Math.max(0,+T.sa||0); T.sb=Math.max(0,+T.sb||0);
+  T.sa=Math.max(0,+T.sa||0); T.sb=Math.max(0,+T.sb||0); T.bv=Math.max(0,Math.min(10,Math.round(T.bv==null?10:+T.bv)));
   ['title','a','b'].forEach(k=>{T[k]=String(T[k]==null?'':T[k]).slice(0,40);});
   lsSet('gs-teams',T); teamHooks.forEach(f=>f(fromPeer));
 }
@@ -562,12 +566,16 @@ function play(f,db){
 }
 function fadeOutFile(f,dur){ const t=tracks[f]; if(t&&t.playing) setLevel(t,0,dur,true); }
 function fadeChan(ch,dur){ const f=chans[ch]; if(f){ fadeOutFile(f,dur); delete chans[ch]; } }
+let bedLevel=null;
+const bedMul=()=>Math.pow(T.bv/10,2);
 function bed(level,dur){
   const t=track(BED);
-  if(level==='off'){ fadeOutFile(BED,dur); return; }
+  if(level==='off'){ bedLevel=null; fadeOutFile(BED,dur); return; }
   if(!t.playing) play(BED,-99);
-  setLevel(t,dbToG(level),dur);
+  bedLevel=level; setLevel(t,dbToG(level)*bedMul(),dur);
 }
+let lastBv=T.bv;
+teamHooks.push(()=>{ if(T.bv!==lastBv){ lastBv=T.bv; const t=tracks[BED]; if(t&&t.playing&&bedLevel!==null) setLevel(t,dbToG(bedLevel)*bedMul(),.4); } });
 
 /* screen */
 let front=bgA, cur=null;
@@ -655,12 +663,13 @@ function renderList(){
 function drawTeamsEd(){
   const f=document.activeElement;
   if(f!==$('iTitle')) $('iTitle').value=T.title; if(f!==$('iA')) $('iA').value=T.a; if(f!==$('iB')) $('iB').value=T.b;
-  $('iSA').textContent=T.sa; $('iSB').textContent=T.sb;
+  $('iSA').textContent=T.sa; $('iSB').textContent=T.sb; $('iBv').textContent='Volume '+T.bv*10+'%';
 }
 $('iTitle').addEventListener('input',e=>setTeams({title:e.target.value}));
 $('iA').addEventListener('input',e=>setTeams({a:e.target.value}));
 $('iB').addEventListener('input',e=>setTeams({b:e.target.value}));
-document.querySelectorAll('.trow button').forEach(b=>b.addEventListener('click',()=>{const k='s'+b.dataset.t; setTeams({[k]:T[k]+(+b.dataset.d)});}));
+document.querySelectorAll('.trow button[data-bv]').forEach(b=>b.addEventListener('click',()=>setTeams({bv:T.bv+(+b.dataset.bv)})));
+document.querySelectorAll('.trow button[data-t]').forEach(b=>b.addEventListener('click',()=>{const k='s'+b.dataset.t; setTeams({[k]:T[k]+(+b.dataset.d)});}));
 $('cueList').addEventListener('click',e=>{ const b=e.target.closest('button[data-i]'); if(b){ setNext(+b.dataset.i); closeList(); } });
 $('skipBtn').addEventListener('click',()=>{ skip(); closeList(); });
 $('closeBtn').addEventListener('click',closeList);
@@ -715,7 +724,7 @@ function onRemoteCmd(rid,cmds){
     for(const p of ch.peers){
       const r=p.presence&&p.presence.remote; if(!r||r.code!==code||p.sameTab) continue;
       n++;
-      if(r.teams&&typeof r.teams==='object') setTeams({v:+r.teams.v||0,title:r.teams.title,a:r.teams.a,b:r.teams.b,sa:+r.teams.sa||0,sb:+r.teams.sb||0},true);
+      if(r.teams&&typeof r.teams==='object') setTeams({v:+r.teams.v||0,title:r.teams.title,a:r.teams.a,b:r.teams.b,sa:+r.teams.sa||0,sb:+r.teams.sb||0,bv:r.teams.bv},true);
       if(Array.isArray(r.cmds)&&typeof r.rid==='string') onRemoteCmd(r.rid.slice(0,20),r.cmds.slice(0,12));
     }
     $('remoteState').textContent=n?'phone connected':'not connected';
@@ -751,7 +760,7 @@ function markCard(){
 function drawTeams(){
   const f=document.activeElement;
   if(f!==$('rTitleIn')) $('rTitleIn').value=T.title; if(f!==$('rA')) $('rA').value=T.a; if(f!==$('rB')) $('rB').value=T.b;
-  $('sbA').textContent=tA(); $('sbB').textContent=tB(); $('sA').textContent=T.sa; $('sB').textContent=T.sb;
+  $('sbA').textContent=tA(); $('sbB').textContent=tB(); $('sA').textContent=T.sa; $('sB').textContent=T.sb; $('rBv').textContent='Background music '+T.bv*10+'%';
 }
 let cardTimer=0, lastNames='';
 teamHooks.push(()=>{ drawTeams(); const nm=T.a+'|'+T.b+'|'+T.title; if(nm!==lastNames){ lastNames=nm; clearTimeout(cardTimer); cardTimer=setTimeout(()=>{ const y=scrollY; drawCards(); scrollTo(0,y); },500); } pushRemote(); });
@@ -775,6 +784,8 @@ function send(t,a){
 setInterval(()=>{ const n=Date.now(), before=cmds.length; cmds=cmds.filter(m=>n-m.at<=6000); if(cmds.length!==before){ msg('That didn’t reach the iPad. Check it’s awake and online.'); pushRemote(); } },1000);
 function msg(t){ $('rMsg').textContent=t; }
 $('rGo').addEventListener('click',()=>send('go'));
+$('rBvDown').addEventListener('click',()=>setTeams({bv:T.bv-1}));
+$('rBvUp').addEventListener('click',()=>setTeams({bv:T.bv+1}));
 $('rBack').addEventListener('click',()=>send('back'));
 $('rSkip').addEventListener('click',()=>send('skip'));
 $('rStop').addEventListener('click',()=>send('stop'));
@@ -803,7 +814,7 @@ drawTeams(); drawCards(); drawPair(); status(); lastNames=T.a+'|'+T.b+'|'+T.titl
     for(const p of ch.peers){ const x=p.presence&&p.presence.show; if(x&&x.code===code&&!p.sameTab){ s=x; break; } }
     show=s;
     if(s){
-      if(s.teams&&typeof s.teams==='object') setTeams({v:+s.teams.v||0,title:s.teams.title,a:s.teams.a,b:s.teams.b,sa:+s.teams.sa||0,sb:+s.teams.sb||0},true);
+      if(s.teams&&typeof s.teams==='object') setTeams({v:+s.teams.v||0,title:s.teams.title,a:s.teams.a,b:s.teams.b,sa:+s.teams.sa||0,sb:+s.teams.sb||0,bv:s.teams.bv},true);
       const a=s.ack&&+s.ack[rid]||0; const before=cmds.length; cmds=cmds.filter(m=>m.s>a); if(before&&!cmds.length) msg('Done'); if(cmds.length!==before) pushRemote();
     }
     status();
