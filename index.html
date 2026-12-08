@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Boxing Day Bonanza</title>
+<meta name="claude:search" content="A show-control console for a live two-team Christmas party game show. On a tablet mirrored to a TV it shows the 16:9 TV picture with holding screens, picture clues, a scoreboard and a winner screen, and plays the show's music in order from a big GO button. Opened with #remote on a phone it becomes the host remote: GO, scores, team names and host cue cards with every game's script and questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a Christmas fight-night: loud, warm, readable at arm's length mid-show.
+   IDEA: a ringside show-control desk: the TV picture on top, a lit stage-manager's panel underneath; the phone is the host's pocket remote and cue cards.
+   PICTURE: the live 16:9 TV stage with the Boxing Day Bonanza logo; on the phone, the GO button and the cards.
+   COLOUR and TYPE: black and deep berry, gold GO, glove red and holly green for the two teams; Rye for names, Barlow Condensed for cues.
+   LAYOUT: stage pinned top, panel fills the letterbox bar below; phone stacks remote, teams, then cards. */
+:root{color-scheme:dark;--bg:#120607;--panel:#1d0a0b;--panel2:#2e1214;--card:#210c0e;--card2:#331517;--ink:#f8efe4;--dim:#cdb4ae;--gold:#f2b632;--gold2:#ffd56b;--red:#d2243a;--ta:#d2243a;--tb:#1e8f4e;--line:#4b2023;--ok:#3ccf7a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#000;color:var(--ink);font:600 17px/1.3 "Barlow Condensed",system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:14px;min-height:44px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+input{font:500 17px Barlow,system-ui,sans-serif;color:var(--ink);background:#0d0405;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+.hide{display:none!important}
+/* ===== show view ===== */
+body.show{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation;height:100%}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#stageWrap{flex:1 1 auto;display:flex;align-items:flex-start;justify-content:center;min-height:0;background:#000}
+:root{--barH:170px}
+body.hidden{--barH:0px}
+body.hidden #stageWrap{align-items:center}
+#stage{position:relative;background:#000;overflow:hidden;aspect-ratio:16/9;width:min(100%,calc((100dvh - var(--barH)) * 16 / 9));max-height:100%;container-type:size}
+#stage>img,#stage>video,#stage>.tv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition-property:opacity;transition-timing-function:linear}
+#stage>video{background:#000;z-index:4}
+#ov{z-index:3}
+#tvCard{z-index:2}#tvScores{z-index:5;transition-duration:.6s}
+.tv{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4cqh 6cqw;background:radial-gradient(ellipse at 50% 40%,#3a0c10,#000 72%);font-family:Rye,serif;color:var(--gold)}
+.tv .logo{height:68cqh;width:auto;max-width:90cqw;display:block;mix-blend-mode:lighten}
+.tv .t1{font-size:12cqh;line-height:1.02;text-wrap:balance;text-shadow:0 0 2cqh rgba(242,182,50,.6);max-width:88cqw}
+.tv .vs{display:flex;align-items:center;gap:3cqw;margin-top:2cqh;font-size:6.5cqh;max-width:94cqw}
+.tv .vs b{font-weight:400;color:#fff;padding:1.4cqh 3cqw;border-radius:2cqh;overflow-wrap:anywhere;box-shadow:0 0 0 .5cqh var(--gold)}
+.ta{background:var(--ta)}.tb{background:var(--tb)}
+.tv .vs i{font-style:normal;color:var(--gold2);font-size:6cqh}
+.tv .sub{font:600 4.4cqh "Barlow Condensed",sans-serif;color:var(--dim);margin-top:4cqh;letter-spacing:.04em}
+.tv .small{height:30cqh;width:auto;mix-blend-mode:lighten}
+.tv .board{display:grid;grid-template-columns:1fr 1fr;gap:4cqw;width:82cqw;margin-top:3cqh}
+.tv .board div{border-radius:3cqh;padding:3cqh 2cqw;color:#fff;font-size:6cqh;overflow-wrap:anywhere;box-shadow:0 0 0 .5cqh var(--gold)}
+.tv .board strong{display:block;font-weight:400;font-size:22cqh;line-height:1;margin-top:1cqh}
+.tv .win{font-size:15cqh;color:#fff;padding:2cqh 5cqw;border-radius:3cqh;margin:3cqh 0;text-wrap:balance;overflow-wrap:anywhere;max-width:86cqw;box-shadow:0 0 0 .7cqh var(--gold),0 0 6cqh rgba(242,182,50,.5)}
+#bar{flex:0 0 auto;min-height:var(--barH);background:linear-gradient(var(--panel2),var(--panel));border-top:2px solid var(--gold);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) 12px;align-items:stretch}
+body.hidden #bar{display:none}
+.col{display:flex;flex-direction:column;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sm{background:var(--panel2);border:1px solid var(--line);padding:6px 12px;font-size:17px;flex:1}
+.sm:active{background:var(--line)}
+.sm.on{background:var(--gold);color:#2a1300;border-color:var(--gold)}
+.stop{background:var(--red)!important;border-color:var(--red)!important}
+#info{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:4px 6px;overflow:hidden}
+.lbl{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+.nextName{font-size:clamp(22px,3.2vw,34px);line-height:1.05;color:var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nextDesc{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowLine{font-size:16px;font-weight:500;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowLine b{color:var(--ink)}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--gold)}
+.go{background:radial-gradient(circle at 50% 35%,var(--gold2),var(--gold) 60%,#c4860e);color:#3a0a00;font-family:Rye,serif;box-shadow:0 0 0 3px #000,0 0 0 5px var(--gold),0 6px 24px rgba(242,182,50,.35)}
+.go:active{transform:scale(.97)}
+.go:disabled{filter:grayscale(1) brightness(.5)}
+#go{width:clamp(130px,18vw,200px);font-size:clamp(40px,5vw,56px);flex:1}
+.warn{color:#ff9aa8}
+#peek{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;gap:10px;z-index:5}
+body.hidden #peek{display:flex}
+#peek button{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.08);color:rgba(255,255,255,.35);font-size:15px}
+#peek #go2{background:rgba(242,182,50,.18);color:rgba(255,213,107,.6)}
+#drawer{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10}
+#drawer.open{display:flex;justify-content:flex-end}
+#list{width:min(480px,100%);height:100%;background:var(--panel);border-left:2px solid var(--gold);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(14px,env(safe-area-inset-top)) 14px 40px}
+.gh{font:400 22px Rye,serif;color:var(--gold);margin:18px 4px 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gh small{font:500 13px "Barlow Condensed",sans-serif;color:var(--dim)}
+.cue{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:6px;width:100%;text-align:left;background:transparent;border-radius:10px;padding:8px 6px;font-weight:600}
+.cue span{color:var(--dim);font-weight:500;text-align:right}
+.cue em{display:block;font-style:normal;font-weight:500;color:var(--dim);font-size:15px}
+.cue.next{background:var(--gold);color:#2a1300}.cue.next span,.cue.next em{color:#2a1300}
+.cue.done{opacity:.55}
+.dhead{display:flex;gap:8px;position:sticky;top:-14px;background:var(--panel);padding:6px 0 10px;z-index:1}
+.dhead button{flex:1}
+.teamsEd{display:grid;gap:8px;margin:6px 0 10px}
+.teamsEd label{font-size:14px;color:var(--dim)}
+.trow{display:grid;grid-template-columns:14px minmax(0,1fr) 44px 3ch 44px;gap:6px;align-items:center}
+.trow i{width:14px;height:44px;border-radius:5px}
+.trow output{font:400 24px Rye,serif;text-align:center}
+.trow button{background:var(--panel2);border:1px solid var(--line);font-size:22px;padding:0}
+.code{font:400 26px Rye,serif;color:var(--gold2);letter-spacing:.1em}
+#loader{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at 50% 30%,#3a0c10,#000 70%);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+#loader .card{width:min(560px,100%);text-align:center}
+#loader img{width:min(300px,60vw);height:auto;display:block;margin:0 auto;mix-blend-mode:lighten}
+#loader p{font-weight:500;color:var(--dim);margin:6px 0 18px;font-size:17px}
+#loadBtn{background:var(--gold);color:#3a0a00;font:400 26px Rye,serif;padding:14px 34px;border-radius:40px}
+#prog{height:12px;background:#000;border-radius:6px;overflow:hidden;margin:22px 0 8px;display:none}
+#prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+#progTxt{font-size:16px;color:var(--dim);min-height:1.4em}
+#tips{text-align:left;font-weight:500;font-size:16px;color:var(--dim);margin-top:22px;padding-left:1.2em}
+#tips li{margin:4px 0}
+#tips a{color:var(--gold2)}
+@media (max-width:700px){#bar{grid-template-columns:minmax(0,1fr) auto}#bar .col.left{display:none}:root{--barH:150px}}
+@media (orientation:portrait){:root{--barH:230px}}
+/* ===== remote view (phone) ===== */
+body.remote{background:radial-gradient(ellipse at 50% -10%,#3a0c10,var(--bg) 60%) fixed;font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+#remote header{padding:calc(10px + env(safe-area-inset-top)) 16px 4px;display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+#remote header img{width:84px;height:84px;display:block;mix-blend-mode:lighten}
+.pill{font:600 14px "Barlow Condensed",sans-serif;padding:6px 10px;border-radius:20px;background:var(--card2);border:1px solid var(--line);white-space:nowrap;display:flex;gap:6px;align-items:center}
+.pill::before{content:"";width:9px;height:9px;border-radius:50%;background:#7d6a6a}
+.pill.ok::before{background:var(--ok)}.pill.wait::before{background:var(--gold)}
+#remote main{max-width:720px;margin:0 auto;padding:6px 12px}
+.box{background:var(--card);border-radius:18px;margin:14px 0;padding:16px;border:2px solid var(--gold);box-shadow:0 0 0 4px var(--bg),0 0 0 5px rgba(242,182,50,.35)}
+.box h2{font:400 26px/1.1 Rye,serif;color:var(--gold);margin:2px 0 10px;text-wrap:balance}
+#rGo{width:100%;min-height:120px;font-size:60px;border-radius:22px;margin:10px 0}
+.rbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rbtns .sm{font:600 17px "Barlow Condensed",sans-serif;min-height:50px}
+#rMsg{font:500 15px "Barlow Condensed",sans-serif;color:var(--dim);min-height:1.4em;margin-top:6px}
+details.cl summary{cursor:pointer;color:var(--gold2);font:600 17px "Barlow Condensed",sans-serif;padding:8px 0;min-height:44px}
+nav.chips{position:sticky;top:0;z-index:5;background:rgba(18,6,7,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.chips .scroll{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none;max-width:720px;margin:0 auto}
+nav.chips a{flex:none;color:var(--ink);text-decoration:none;font:600 16px "Barlow Condensed",sans-serif;padding:8px 14px;border-radius:20px;background:var(--card2);border:1px solid var(--line);min-height:40px;display:flex;align-items:center}
+nav.chips a.cur{background:var(--gold);color:#2a1300;border-color:var(--gold)}
+section.cc{scroll-margin-top:66px}
+section.cc.cur{border-color:var(--gold2);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--gold2)}
+.num{font:600 14px "Barlow Condensed",sans-serif;color:var(--gold2)}
+.cc h3{font:700 18px "Barlow Condensed",sans-serif;color:var(--gold2);margin:16px 0 6px}
+.say{background:var(--card2);border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:10px 12px;margin:10px 0;font-size:18px;font-style:italic}
+.say::before{content:"Say: ";font-style:normal;font-weight:600;color:var(--gold2)}
+.ipad{font:600 16px "Barlow Condensed",sans-serif;color:#2a1300;background:var(--gold);border-radius:10px;padding:6px 10px;margin:8px 0;display:block}
+.ipad::before{content:"GO: "}
+ul.rules{margin:6px 0;padding-left:1.2em}ul.rules li{margin:3px 0}
+ol.q{list-style:none;margin:6px 0;padding:0;counter-reset:q}
+ol.q li{counter-increment:q}
+ol.q button{width:100%;text-align:left;display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;background:transparent;border-radius:12px;padding:10px 6px;min-height:48px;font:500 19px/1.3 Barlow,sans-serif;border-bottom:1px solid var(--line)}
+ol.q button::before{content:counter(q);font:700 22px "Barlow Condensed",sans-serif;color:var(--gold);text-align:right}
+ol.q button small{display:block;font-size:15px;color:var(--dim);margin-top:2px}
+ol.q button.done{opacity:.4;text-decoration:line-through}
+ol.q.spare button::before{color:var(--dim)}
+.note{font-size:14px;color:var(--dim)}
+.chk{color:#ffb3bf}
+.tn{font-weight:600;padding:0 .25em;border-radius:5px;color:#fff}.tn.a{background:var(--ta)}.tn.b{background:var(--tb)}
+#scoreBar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(var(--card2),#1a0809);border-top:2px solid var(--gold);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#scoreBar .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.team{border-radius:14px;padding:8px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+.team.a{background:linear-gradient(135deg,#7a1020,var(--ta))}
+.team.b{background:linear-gradient(135deg,#0f5a30,var(--tb))}
+.team b{grid-column:1/-1;text-align:center;font:600 15px "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team output{font:400 36px/1 Rye,serif;text-align:center}
+.team button{width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.28);font:700 26px "Barlow Condensed",sans-serif}
+.fields{display:grid;gap:10px}
+.fields label{display:grid;gap:4px;font:600 15px "Barlow Condensed",sans-serif;color:var(--dim)}
+.rowbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
+</head>
+<body class="show">
+<!-- ============ SHOW (iPad + TV) ============ -->
+<div id="showView">
+<div id="app">
+  <div id="stageWrap"><div id="stage">
+    <img id="bgA" alt=""><img id="bgB" alt=""><div id="tvCard" class="tv"></div><img id="ov" alt="">
+    <video id="vid" playsinline muted preload="auto" x-webkit-airplay="deny" disableremoteplayback></video>
+    <div id="tvScores" class="tv"></div>
+  </div></div>
+  <div id="bar">
+    <div class="col left">
+      <button class="sm stop" id="stop" title="Fade out all sound (Esc)">Fade all sound</button>
+      <div class="grid2"><button class="sm" id="scoresBtn">Scores</button><button class="sm" id="listBtn">Cues &amp; teams</button></div>
+      <button class="sm" id="hideBtn" title="Hide this panel (H)">Hide panel</button>
+    </div>
+    <div id="info">
+      <div class="lbl" id="pos">Next</div>
+      <div class="nextName" id="nextName">Loading</div>
+      <div class="nextDesc" id="nextDesc"></div>
+      <div class="nowLine" id="nowLine">Nothing playing</div>
+      <div class="meter"><i id="meterFill"></i></div>
+    </div>
+    <div class="col"><button class="go" id="go" disabled>GO</button></div>
+  </div>
+</div>
+<div id="peek"><button id="showBtn" aria-label="Show panel">Panel</button><button id="go2" aria-label="GO">GO</button></div>
+<div id="drawer"><div id="list">
+  <div class="dhead"><button class="sm" id="skipBtn">Skip this game</button><button class="sm" id="closeBtn">Close</button></div>
+  <div class="gh">Teams</div>
+  <div class="teamsEd">
+    <label for="iTitle">Show name (used in the host script)</label><input id="iTitle" maxlength="40" autocomplete="off">
+    <div class="trow"><i class="ta"></i><input id="iA" maxlength="28" aria-label="Team 1 name" autocomplete="off"><button data-t="a" data-d="-1" aria-label="Team 1 minus one">−</button><output id="iSA">0</output><button data-t="a" data-d="1" aria-label="Team 1 plus one">+</button></div>
+    <div class="trow"><i class="tb"></i><input id="iB" maxlength="28" aria-label="Team 2 name" autocomplete="off"><button data-t="b" data-d="-1" aria-label="Team 2 minus one">−</button><output id="iSB">0</output><button data-t="b" data-d="1" aria-label="Team 2 plus one">+</button></div>
+  </div>
+  <div class="gh">Phone remote <small id="remoteState">not connected</small></div>
+  <p class="nowLine" style="white-space:normal">On your phone, open this same link with <b>#remote</b> on the end and enter the code <span class="code" id="codeShow">----</span></p>
+  <div id="cueList"></div>
+</div></div>
+<div id="loader"><div class="card">
+  <img src="media/bonanza-logo.jpg" alt="Boxing Day Bonanza">
+  <p>Show screen for the iPad. Load the show once on Wi-Fi. After that it plays from memory.</p>
+  <button id="loadBtn">Load the show</button>
+  <div id="prog"><i id="progFill"></i></div>
+  <div id="progTxt"></div>
+  <ul id="tips">
+    <li>Turn the iPad's volume up and connect it to the TV with Screen Mirroring.</li>
+    <li>Set Settings › Display &amp; Brightness › Auto-Lock to Never for the night.</li>
+    <li>Hold the iPad in landscape. GO plays the next cue.</li>
+    <li>Hosting from a phone? <a href="#remote">Open the phone remote</a> on the phone instead (same link, ending #remote).</li>
+    <li>Don't reload during the show, or it will need to download again.</li>
+  </ul>
+</div></div>
+</div>
+
+<!-- ============ REMOTE (phone) ============ -->
+<div id="remote" class="hide">
+  <header><img src="media/bonanza-logo.jpg" alt="Boxing Day Bonanza"><span class="pill" id="rPill">Not connected</span></header>
+  <main>
+    <div class="box" id="pairBox">
+      <h2>Connect to the show iPad</h2>
+      <p class="note" style="font-size:16px">On the iPad, tap <b>Cues &amp; teams</b> to see the 4-digit code. Both devices just need to be online.</p>
+      <div class="fields"><label>Code from the iPad<input id="rCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"></label></div>
+      <div class="rowbtn"><button class="sm on" id="rPair">Connect</button></div>
+    </div>
+    <div class="box" id="ctlBox">
+      <div class="lbl" id="rPos">Next</div>
+      <div class="nextName" id="rNext">Waiting for the iPad</div>
+      <div class="nextDesc" id="rDesc" style="white-space:normal"></div>
+      <div class="nowLine" id="rNow" style="margin-top:4px"></div>
+      <div class="meter"><i id="rMeter"></i></div>
+      <button class="go" id="rGo">GO</button>
+      <div class="rbtns">
+        <button class="sm" id="rBack">Back one cue</button><button class="sm" id="rSkip">Skip this game</button>
+        <button class="sm" id="rScores">Scores on TV</button><button class="sm stop" id="rStop">Fade all sound</button>
+      </div>
+      <div id="rMsg"></div>
+      <details class="cl"><summary>Jump to a cue</summary><div id="rList"></div></details>
+    </div>
+    <div class="box">
+      <h2>Teams</h2>
+      <div class="fields">
+        <label>Team 1 (red)<input id="rA" maxlength="28" autocomplete="off"></label>
+        <label>Team 2 (green)<input id="rB" maxlength="28" autocomplete="off"></label>
+        <label>Show name (used in the host script)<input id="rTitleIn" maxlength="40" autocomplete="off"></label>
+      </div>
+      <div class="rowbtn"><button class="sm" id="rReset">Reset scores</button><button class="sm" id="rReconnect">Change iPad code</button></div>
+    </div>
+  </main>
+  <nav class="chips"><div class="scroll" id="chips"></div></nav>
+  <main id="cards"></main>
+  <div id="scoreBar"><div class="in">
+    <div class="team a"><b id="sbA">Team 1</b><button data-t="a" data-d="-1" aria-label="Team 1 minus one">−</button><output id="sA">0</output><button data-t="a" data-d="1" aria-label="Team 1 plus one">+</button></div>
+    <div class="team b"><b id="sbB">Team 2</b><button data-t="b" data-d="-1" aria-label="Team 2 minus one">−</button><output id="sB">0</output><button data-t="b" data-d="1" aria-label="Team 2 plus one">+</button></div>
+  </div></div>
+</div>
+
+<script>
+{
+const MEDIA = {"1-minute-timer-circus-720p.mp4":3500979,"1-minute-timer-circus.mp3":2621318,"3-musketeers.png":231591,"500-1.mp3":191574,"500-2.mp3":108505,"500-singalong.mp3":578187,"a-chip-of-the-old-block.png":184319,"agadoo.mp3":567215,"an-inside-job.png":141861,"angels-1.mp3":687378,"angels-2.mp3":147166,"angels-singalong.mp3":832619,"back-to-the-future.png":48326,"bonanza-logo.jpg":229490,"celebrate.mp3":4391375,"cha-cha-slide.mp3":327411,"circus-bed-loop.mp3":3309279,"cotton-eye-joe.mp3":637223,"dance-off-holding.jpg":233361,"dolly-mixture.png":127710,"forgive-and-forget.png":171905,"french-kiss.png":99325,"gangnam-style.mp3":667525,"holding-2.jpg":226386,"holding.jpg":230269,"ice-cube.png":135729,"intro-eye-of-the-tiger.mp3":5880729,"journey-1.mp3":432423,"journey-2.mp3":219787,"journey-singalong.mp3":887476,"keeping-an-eye-on-things.png":136496,"killers-1.mp3":467427,"killers-2.mp3":67231,"killers-singalong.mp3":532211,"kol-1.mp3":363460,"kol-2.mp3":107460,"kol-singalong.mp3":242252,"lights-down-holding.jpg":241122,"livin-1.mp3":432423,"livin-2.mp3":127313,"livin-singalong.mp3":320097,"macarena.mp3":397419,"mannequin-madness-holding.jpg":276593,"on-the-right-track.png":83790,"photo-hunt-holding.jpg":209443,"saturday-night.mp3":457501,"single-ladies.mp3":632521,"so69-1.mp3":444962,"so69-2.mp3":122611,"so69-singalong.mp3":419885,"sweet-caroline-1.mp3":757387,"sweet-caroline-2.mp3":137240,"sweet-caroline-singalong.mp3":833142,"td-1.mp3":332636,"td-singalong.mp3":452276,"td2.mp3":212472,"thriller.mp3":477354,"time-warp.mp3":827395,"who-knows-best-holding.jpg":243771,"wonderwall-1.mp3":607444,"wonderwall-2.mp3":102236,"wonderwall-singalong.mp3":697305,"ymca.mp3":687378}
+;
+const BASE = 'media/', LOGO='bonanza-logo.jpg';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const IS_REMOTE = location.hash==='#remote';
+
+/* ---------- shared team state (versioned so phone and iPad agree) ---------- */
+let T = Object.assign({v:0,title:'Boxing Day Bonanza',a:'Team 1',b:'Team 2',sa:0,sb:0}, lsGet('gs-teams')||{});
+const teamHooks=[];
+function setTeams(patch,fromPeer){
+  if(fromPeer){ if(!(patch.v>T.v)) return; T=Object.assign({},T,patch); }
+  else { T=Object.assign({},T,patch,{v:T.v+1}); }
+  T.sa=Math.max(0,+T.sa||0); T.sb=Math.max(0,+T.sb||0);
+  ['title','a','b'].forEach(k=>{T[k]=String(T[k]==null?'':T[k]).slice(0,40);});
+  lsSet('gs-teams',T); teamHooks.forEach(f=>f(fromPeer));
+}
+const pts=n=>n+(n===1?' point':' points');
+const tA=()=>T.a||'Team 1', tB=()=>T.b||'Team 2', tTitle=()=>T.title||'Boxing Day Bonanza';
+
+/* ---------- running order (from the QLab workspace, King of Charm left out) ---------- */
+const C = [];
+const add=(g,card,n,d,o)=>C.push(Object.assign({g,card,n,d},o));
+add('Opening','welcome','Start the show','Logo and team names, Eye of the Tiger',{bg:'@title',bgFade:1,play:'intro-eye-of-the-tiger.mp3',ch:'intro',bed:-99});
+add('Opening','welcome','Fade intro','Eye of the Tiger fades out, Circus bed comes in at -10 dB',{fadeOut:['intro'],bed:-10,bedFade:0});
+add('1 · Lights Down','lights','Lights Down','Holding screen fades up',{bg:'lights-down-holding.jpg',bgFade:3,bed:-10});
+add('1 · Lights Down','lights','End Lights Down','Back to the logo',{bg:'@title',bgFade:3});
+add('2 · Photo Hunt','photo','Photo Hunt','Holding screen fades up',{bg:'photo-hunt-holding.jpg',bgFade:3,bed:-10});
+add('2 · Photo Hunt','photo','End Photo Hunt','Back to the logo',{bg:'@title',bgFade:3});
+add('Score check','scores','Score reveal','Scoreboard on the TV, then GO for the next game',{bg:'@scores',bgFade:1,bed:-10,fadeOut:['game','timer']});
+const songs=[['Angels','angels-1','angels-2','angels-singalong'],['500','500-1','500-2','500-singalong'],['Journey','journey-1','journey-2','journey-singalong'],['KOL','kol-1','kol-2','kol-singalong'],['Killers','killers-1','killers-2','killers-singalong'],['Livin','livin-1','livin-2','livin-singalong'],['SO69','so69-1','so69-2','so69-singalong'],['Sweet Caroline','sweet-caroline-1','sweet-caroline-2','sweet-caroline-singalong'],['TD','td-1','td2','td-singalong'],['Wonderwall','wonderwall-1','wonderwall-2','wonderwall-singalong']];
+const DB='3 · Don’t Bottle It', DBI='holding.jpg';
+add(DB,'bottle','Don’t Bottle It','Holding screen fades up, bed ducks out',{bg:DBI,bgFade:3,bed:-59});
+songs.forEach(([t,a,b,c],i)=>{
+  add(DB,'bottle',`Song ${i+1} · clip`,`${t} (clip)`,{bg:DBI,bed:-59,play:a+'.mp3',ch:'game'});
+  add(DB,'bottle',`Song ${i+1} · reveal`,`${t} (reveal)`,{bg:DBI,bed:-59,play:b+'.mp3',ch:'game'});
+  add(DB,'bottle',`Song ${i+1} · sing-along`,`${t} (sing-along)`,{bg:DBI,bed:-59,play:c+'.mp3',ch:'game'});
+});
+add(DB,'bottle','End Don’t Bottle It','Back to the logo, bed returns',{bg:'@title',bgFade:3,bed:-10,fadeOut:['game']});
+const SI='4 · Say It Before They Do', SH='holding-2.jpg';
+const clues=['3 Musketeers','A Chip Of The Old Block','An Inside Job','Back To The Future','Dolly Mixture','Forgive and Forget','French Kiss','Ice Cube','Keeping An Eye On Things','On The Right Track'];
+add(SI,'sayit','Say It Before They Do','Holding screen fades up',{bg:SH,bgFade:3,ov:null,bed:-10});
+clues.forEach((t,i)=>add(SI,'sayit',`Round ${i+1}`,`Clue: ${t}`,{bg:SH,ov:t.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png',ovFade:0}));
+add(SI,'sayit','End of rounds','Last clue fades out',{bg:SH,ov:null,ovFade:3});
+add(SI,'sayit','End Say It Before They Do','Back to the logo',{bg:'@title',bgFade:3});
+add('Score check','scores','Score reveal','Scoreboard on the TV, then GO for the next game',{bg:'@scores',bgFade:1,bed:-10,fadeOut:['game','timer']});
+const DO='5 · Dance Off', DH='dance-off-holding.jpg';
+add(DO,'dance','Dance Off','Holding screen fades up, bed ducks out',{bg:DH,bgFade:3,bed:-59});
+[['YMCA','ymca'],['Cha Cha Slide','cha-cha-slide'],['Saturday Night','saturday-night'],['Agadoo','agadoo'],['Single Ladies','single-ladies']].forEach(([t,f],i)=>add(DO,'dance',`Group 1 · ${t}`,`Dance track ${i+1} of 5`,{bg:DH,bed:-59,play:f+'.mp3',ch:'game'}));
+[['Macarena','macarena'],['Time Warp','time-warp'],['Gangnam Style','gangnam-style'],['Cotton Eye Joe','cotton-eye-joe'],['Thriller','thriller']].forEach(([t,f],i)=>add(DO,'dance',`Group 2 · ${t}`,`Dance track ${i+1} of 5`,{bg:DH,bed:-59,play:f+'.mp3',ch:'game'}));
+add(DO,'dance','End Dance Off','Back to the logo, bed returns',{bg:'@title',bgFade:3,bed:-10,fadeOut:['game']});
+add('6 · Who Knows Best','who','Who Knows Best','Holding screen fades up',{bg:'who-knows-best-holding.jpg',bgFade:3,bed:-10});
+add('6 · Who Knows Best','who','End Who Knows Best','Back to the logo',{bg:'@title',bgFade:3});
+add('Score check','scores','Score reveal','Scoreboard on the TV, then GO for the next game',{bg:'@scores',bgFade:1,bed:-10,fadeOut:['game','timer']});
+const MM='7 · Mannequin Madness', MH='mannequin-madness-holding.jpg';
+add(MM,'mannequin','Mannequin Madness','Optional: skip if short on time',{bg:MH,bgFade:3,bed:-10,skippable:true});
+add(MM,'mannequin','1-minute timer','Timer video and music; bed returns after 65 s',{bg:MH,bed:-59,video:'1-minute-timer-circus-720p.mp4',play:'1-minute-timer-circus.mp3',ch:'timer',later:[65.3,{bed:-10}]});
+add(MM,'mannequin','End Mannequin Madness','Back to the logo',{bg:'@title',bgFade:3,bed:-10,fadeOut:['timer'],stopVideo:true});
+add('Finale','winner','Final scores','Scoreboard on the TV',{bg:'@scores',bgFade:1,bed:-10,fadeOut:['game','timer']});
+add('Finale','winner','Crown the winner','Winning team on the TV, bed out, Celebrate plays',{bg:'@winner',bgFade:1,bed:'off',play:'celebrate.mp3',ch:'win',keepIfPlaying:true});
+
+/* ---------- host cue cards ({A}, {B}, {TITLE} = names) ---------- */
+const CARDS=[
+{id:'welcome',t:'Welcome',n:'Opening',html:`
+<span class="ipad">Start the show (logo, team names and intro song)</span>
+<div class="say">Ladies and gentlemen, boys and girls, welcome to {TITLE}! Two teams, seven games, one champion. In the red corner, give it up for {A}! And in the green corner, give it up for {B}!</div>
+<ul class="rules"><li>Split the room into the two teams and pick a captain for each.</li><li>Points in every game. The team with the most points at the end wins the show.</li><li>Kids score the same as grown-ups. The host's decision is final (bribes accepted in chocolate).</li></ul>
+<span class="ipad">Fade intro (bed music comes in quietly)</span>`},
+{id:'lights',t:'Lights Down',n:'Game 1',html:`
+<span class="ipad">Lights Down (holding screen)</span>
+<div class="say">Phones out and torches on! Everyone hold your light up high. I'll read something out. If you have NOT done it, your light goes down and stays down. The team with the most lights still on after five questions wins.</div>
+<ul class="rules"><li>Lights that go down stay down for the rest of the round.</li><li>Count each team's lights after question 5. Most lights wins 1 point.</li><li>No phone? Hold up a hand instead.</li></ul>
+<h3>Keep your light on if you have…</h3>
+<ol class="q" data-k="lights">
+<li><button>…ever pretended to love a present you didn't like</button></li>
+<li><button>…eaten something for breakfast today that was left over from Christmas dinner</button></li>
+<li><button>…ever fallen asleep in front of the TV on Christmas Day</button></li>
+<li><button>…ever blamed someone else for a smell that was actually you</button></li>
+<li><button>…ever sung into a hairbrush or the TV remote like it's a microphone</button></li>
+</ol>
+<h3>Spares, for a tie or if you want more</h3>
+<ol class="q spare" data-k="lights-spare">
+<li><button>…stayed in your pyjamas all day this Christmas</button></li>
+<li><button>…ever sent a message to the wrong person</button></li>
+<li><button>…eaten a sprout this Christmas, and liked it</button></li>
+<li><button>…ever been told off by a teacher</button></li>
+</ol>
+<span class="ipad">End Lights Down</span>`},
+{id:'photo',t:'Photo Hunt',n:'Game 2',html:`
+<span class="ipad">Photo Hunt (holding screen)</span>
+<div class="say">Camera rolls at the ready! I'll ask for a photo. The first team to bring it to me, on their phone, wins the point. Six photos. Ready, steady… hunt!</div>
+<ul class="rules"><li>The photo must already be in someone's camera roll. No taking new ones!</li><li>First team to show the host gets 1 point per photo.</li><li>If it's a close call, the best photo wins.</li></ul>
+<h3>Find a photo of…</h3>
+<ol class="q" data-k="photo">
+<li><button>You with a celebrity, or someone a little bit famous<small>Waxworks and cardboard cut-outs earn a laugh, but not the point</small></button></li>
+<li><button>Someone asleep in a funny position</button></li>
+<li><button>An animal that isn't your own pet</button></li>
+<li><button>The silliest face anyone on your team has ever pulled</button></li>
+<li><button>Snow</button></li>
+<li><button>The oldest photo on any phone in your team<small>Show the date. The oldest one wins.</small></button></li>
+</ol>
+<h3>Spares</h3>
+<ol class="q spare" data-k="photo-spare">
+<li><button>A Christmas jumper</button></li>
+<li><button>A beach or the seaside</button></li>
+<li><button>A meal someone was very proud of cooking</button></li>
+<li><button>A screenshot of a funny message</button></li>
+</ol>
+<span class="ipad">End Photo Hunt</span>`},
+{id:'bottle',t:'Don’t Bottle It',n:'Game 3',html:`
+<span class="ipad">Don't Bottle It (holding screen, bed music goes quiet)</span>
+<div class="say">A song will play, and when the music stops you've got to carry on the lyrics! Get it right for a point, then everybody joins in for the sing-along. Don't bottle it!</div>
+<ul class="rules"><li>Teams take turns: {A} gets the odd songs, {B} the even songs.</li><li>Each song has three GOs: the clip, the reveal (the real lyrics), then the sing-along for the whole room.</li><li>1 point if the team's lyrics match the reveal. Close enough counts; the host decides.</li></ul>
+<h3>The songs</h3>
+<ol class="q" data-k="bottle">
+<li><button>Angels, Robbie Williams<small>{A}</small></button></li>
+<li><button>500 Miles, The Proclaimers<small>{B}</small></button></li>
+<li><button>Journey <span class="chk">(check the song)</span><small>{A}</small></button></li>
+<li><button>Kings of Leon <span class="chk">(check the song)</span><small>{B}</small></button></li>
+<li><button>The Killers <span class="chk">(check the song)</span><small>{A}</small></button></li>
+<li><button>Livin' on a Prayer, Bon Jovi<small>{B}</small></button></li>
+<li><button>Summer of '69, Bryan Adams<small>{A}</small></button></li>
+<li><button>Sweet Caroline, Neil Diamond<small>{B}</small></button></li>
+<li><button>"TD" <span class="chk">(check the song)</span><small>{A}</small></button></li>
+<li><button>Wonderwall, Oasis<small>{B}</small></button></li>
+</ol>
+<p class="note">For each song: GO clip, team answers, GO reveal, give the point, GO sing-along.</p>
+<span class="ipad">End Don't Bottle It (bed music comes back)</span>`},
+{id:'sayit',t:'Say It Before They Do',n:'Game 4',html:`
+<span class="ipad">Say It Before They Do (holding screen)</span>
+<div class="say">Picture round! A puzzle will pop up on the screen. It's a well-known saying or name hidden in a picture. The first team to shout out the right answer gets the point. Say it before they do!</div>
+<ul class="rules"><li>Both teams play every round. First correct shout wins 1 point.</li><li>If nobody gets it in about 30 seconds, give a clue, then move on.</li></ul>
+<h3>Answers</h3>
+<ol class="q" data-k="sayit">
+<li><button>The Three Musketeers</button></li><li><button>A chip off the old block</button></li><li><button>An inside job</button></li><li><button>Back to the Future</button></li><li><button>Dolly Mixture</button></li><li><button>Forgive and forget</button></li><li><button>French kiss</button></li><li><button>Ice Cube</button></li><li><button>Keeping an eye on things</button></li><li><button>On the right track</button></li>
+</ol>
+<span class="ipad">End of rounds, then End Say It Before They Do</span>`},
+{id:'dance',t:'Dance Off',n:'Game 5',html:`
+<span class="ipad">Dance Off (holding screen, bed music goes quiet)</span>
+<div class="say">Time to show us your moves! Each team sends up their best dancers. When the music plays, you dance! The loudest cheer from the room wins.</div>
+<ul class="rules"><li>Group 1 songs: {A} dances. Group 2 songs: {B} dances.</li><li>Swap dancers between songs so everyone gets a go.</li><li>After both groups, the room cheers for each team. The loudest cheer wins 2 points.</li></ul>
+<h3>Group 1 · {A}</h3>
+<ol class="q" data-k="dance1"><li><button>YMCA</button></li><li><button>Cha Cha Slide</button></li><li><button>Saturday Night</button></li><li><button>Agadoo</button></li><li><button>Single Ladies</button></li></ol>
+<h3>Group 2 · {B}</h3>
+<ol class="q" data-k="dance2"><li><button>Macarena</button></li><li><button>Time Warp</button></li><li><button>Gangnam Style</button></li><li><button>Cotton Eye Joe</button></li><li><button>Thriller</button></li></ol>
+<span class="ipad">End Dance Off (bed music comes back)</span>`},
+{id:'who',t:'Who Knows Best',n:'Game 6',html:`
+<span class="ipad">Who Knows Best (holding screen)</span>
+<div class="say">Each team picks a pair who know each other very well: a couple, a parent and child, or best friends. Sit back to back, swap one shoe, and hold up your own shoe or theirs to answer. Let's see who knows best!</div>
+<ul class="rules"><li>One pair from each team plays. Read each question to both pairs.</li><li>Each pair holds up a shoe for "me" or "them". If they agree, their team gets 1 point.</li><li>No peeking and no whispering!</li></ul>
+<h3>Who is more likely to…</h3>
+<ol class="q" data-k="who">
+<li><button>…take longest to get ready to go out?</button></li>
+<li><button>…eat the last chocolate from the tin?</button></li>
+<li><button>…cry at a film?</button></li>
+<li><button>…be the messiest?</button></li>
+<li><button>…hog the TV remote?</button></li>
+<li><button>…fall asleep first on Christmas Day?</button></li>
+<li><button>…snore the loudest?</button></li>
+<li><button>…get lost even with a map on their phone?</button></li>
+<li><button>…be the bigger kid at Christmas?</button></li>
+<li><button>…think they're always right?</button></li>
+</ol>
+<h3>Spares</h3>
+<ol class="q spare" data-k="who-spare"><li><button>…have the worst dance moves?</button></li><li><button>…spend the most in the Boxing Day sales?</button></li><li><button>…burn the dinner?</button></li></ol>
+<span class="ipad">End Who Knows Best</span>`},
+{id:'mannequin',t:'Mannequin Madness',n:'Game 7 · optional',html:`
+<p class="note">Skip this game if you're running out of time: tap Skip this game above.</p>
+<span class="ipad">Mannequin Madness (holding screen)</span>
+<div class="say">Each team, pick one brave volunteer to be your mannequin! The rest of the team has one minute to dress them in as many clothes as possible. Hats, scarves, socks, jumpers, the lot!</div>
+<ul class="rules"><li>Have a big pile of spare clothes ready for each team before you start.</li><li>Nothing over the face, and be gentle!</li><li>When the timer ends, the room counts each mannequin's items out loud. Most items wins 2 points.</li></ul>
+<span class="ipad">1-minute timer (video plays on the TV)</span>
+<span class="ipad">End Mannequin Madness</span>`},
+{id:'scores',t:'Score reveal',n:'After games 2, 4 and 6',html:`
+<p class="note">Add up the points in the score bar at the bottom of this screen before you GO. The TV shows whatever it says.</p>
+<span class="ipad">Score reveal (scoreboard on the TV)</span>
+<div class="say">Let's see how our teams are doing! The scores so far are…</div>
+<ul class="rules"><li>Build it up: read the losing team first, then the leader.</li><li>Scores change on the TV straight away if you fix one now.</li><li>You can also show the scores at any time with Scores on TV.</li></ul>`},
+{id:'winner',t:'And the winner is…',n:'Finale',html:`
+<span class="ipad">Final scores (scoreboard on the TV)</span>
+<div class="say">The scores are in! After seven games of singing, dancing and dressing up, the winner of {TITLE} is…</div>
+<ul class="rules"><li>Pause for drama!</li><li>The winner screen uses the scores, so check them first. If it's a draw, play a spare question from Lights Down or Who Knows Best as a tie-breaker.</li></ul>
+<span class="ipad">Crown the winner (winner on the TV, Celebrate plays)</span>`}
+];
+
+
+/* ---------- phone <-> iPad link: free PeerJS relay (no accounts); Claude room when hosted as a Claude page ---------- */
+function loadPeerJS(){ return new Promise((ok,no)=>{ if(window.Peer) return ok(); const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'; s.onload=()=>ok(); s.onerror=no; document.head.appendChild(s); }); }
+async function openLink(role,code){
+  if(window.claude&&window.claude.use){ try{ const r=await window.claude.use('room'); if(r) return r; }catch(e){} }
+  if(!code) return null;
+  try{ await loadPeerJS(); }catch(e){ return null; }
+  const ID='boxingdaybonanza-show-'+code;
+  const mine={}, data=new Map(), handlers=[], conns=new Set();
+  const emit=()=>{ const peers=[...data.values()].map(p=>({presence:p,sameTab:false})); handlers.forEach(h=>{try{h({peers})}catch(e){}}); };
+  const sendAll=()=>conns.forEach(c=>{ if(c.open) try{c.send(mine)}catch(e){} });
+  let peer=null, cur=null, retry=0;
+  function wire(c){
+    conns.add(c);
+    c.on('open',()=>{ try{c.send(mine)}catch(e){} });
+    c.on('data',d=>{ if(d&&typeof d==='object'&&!Array.isArray(d)){ data.set(c,d); emit(); } });
+    const drop=()=>{ if(!conns.has(c)) return; conns.delete(c); data.delete(c); emit(); if(role==='remote'&&c===cur){ cur=null; later(connect,2000); } };
+    c.on('close',drop); c.on('error',drop);
+  }
+  function later(f,ms){ clearTimeout(retry); retry=setTimeout(f,ms); }
+  function connect(){ if(!peer||peer.destroyed||cur) return; if(peer.disconnected){ try{peer.reconnect()}catch(e){} later(connect,2000); return; } cur=peer.connect(ID,{reliable:true}); wire(cur); setTimeout(()=>{ if(cur&&!cur.open){ const c=cur; cur=null; try{c.close()}catch(e){} conns.delete(c); later(connect,500); } },8000); }
+  function start(){
+    try{ if(peer) peer.destroy(); }catch(e){}
+    peer = role==='show' ? new Peer(ID,{debug:0}) : new Peer({debug:0});
+    peer.on('disconnected',()=>{ setTimeout(()=>{ try{ if(peer&&!peer.destroyed) peer.reconnect(); }catch(e){} },1500); });
+    if(role==='show'){ peer.on('connection',wire); peer.on('error',e=>{ later(start,3000); }); }
+    else { peer.on('open',()=>{ cur=null; connect(); }); peer.on('error',e=>{ if(e.type==='peer-unavailable'){ if(cur){ conns.delete(cur); cur=null; } later(connect,3000); } else later(start,3000); }); }
+  }
+  start();
+  setInterval(sendAll,3000);
+  return { presence(patch){ for(const k in patch){ if(patch[k]===null) delete mine[k]; else mine[k]=patch[k]; } sendAll(); return Promise.resolve(); },
+           onPeers(h){ handlers.push(h); setTimeout(emit,0); return ()=>{}; } };
+}
+/* ================================================================ */
+/* ============================ SHOW ============================== */
+/* ================================================================ */
+function startShow(){
+const bgA=$('bgA'), bgB=$('bgB'), ov=$('ov'), vid=$('vid'), card=$('tvCard'), sc=$('tvScores');
+let urls={}, ctx=null, next=0, last=-1, fired=new Set(), timers=[], scoresOn=false;
+let room=null, acks={}, lastPush='';
+let code=lsGet('gs-code'); if(!code){ code=String(1000+Math.floor(Math.random()*9000)); lsSet('gs-code',code); }
+$('codeShow').textContent=code;
+
+/* loading */
+async function loadAll(){
+  const files=Object.keys(MEDIA), total=files.reduce((s,f)=>s+MEDIA[f],0);
+  let got=0; const missing=[];
+  $('prog').style.display='block';
+  const show=()=>{$('progFill').style.width=(100*got/total).toFixed(1)+'%';$('progTxt').textContent=`Downloading ${(got/1048576).toFixed(1)} of ${(total/1048576).toFixed(1)} MB`;};
+  async function one(f){
+    try{
+      const r=await fetch(BASE+encodeURIComponent(f)); if(!r.ok) throw new Error(r.status);
+      const type=f.endsWith('.mp3')?'audio/mpeg':f.endsWith('.mp4')?'video/mp4':f.endsWith('.png')?'image/png':'image/jpeg';
+      let blob;
+      if(r.body&&r.body.getReader){ const rd=r.body.getReader(), parts=[]; for(;;){const {done,value}=await rd.read(); if(done)break; parts.push(value); got+=value.length; show();} blob=new Blob(parts,{type}); }
+      else { blob=new Blob([await r.blob()],{type}); got+=MEDIA[f]; show(); }
+      urls[f]=URL.createObjectURL(blob);
+    }catch(e){ missing.push(f); got+=MEDIA[f]; show(); }
+  }
+  const queue=[...files];
+  await Promise.all([0,1,2,3].map(async()=>{while(queue.length) await one(queue.shift());}));
+  await Promise.all(files.filter(f=>/\.(png|jpg)$/.test(f)&&urls[f]).map(f=>{const im=new Image();im.src=urls[f];return im.decode?im.decode().catch(()=>{}):null;}));
+  return missing;
+}
+let stage='idle', missing=[];
+$('loadBtn').addEventListener('click', async()=>{
+  if(stage==='idle'){
+    initAudio(); stage='loading';
+    $('loadBtn').disabled=true; $('loadBtn').textContent='Loading';
+    missing=await loadAll();
+    stage='loaded'; $('loadBtn').disabled=false; $('loadBtn').textContent='Tap to begin';
+    $('progTxt').textContent=missing.length?'Loaded, but some files are missing: '+missing.join(', '):'Everything is loaded.';
+  } else if(stage==='loaded'){
+    stage='ready'; prime();
+    try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
+    $('loader').style.display='none'; $('go').disabled=false;
+    if(missing.length) $('nowLine').innerHTML='<span class="warn">Missing: '+missing.map(esc).join(', ')+'</span>';
+    renderList(); updateInfo();
+  }
+});
+
+/* audio */
+const tracks={}, chans={}, BED='circus-bed-loop.mp3';
+function initAudio(){
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  try{ const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC(); const b=ctx.createBuffer(1,1,22050), s=ctx.createBufferSource(); s.buffer=b; s.connect(ctx.destination); s.start(0); ctx.resume(); }catch(e){ ctx=null; }
+}
+const dbToG=db=>db<=-90?0:Math.pow(10,db/20);
+function track(f){
+  if(tracks[f]) return tracks[f];
+  const el=new Audio(); el.preload='auto'; el.src=urls[f]||''; el.playsInline=true;
+  const t={el,f,gain:null,tok:0,playing:false};
+  if(ctx){ try{ const src=ctx.createMediaElementSource(el); t.gain=ctx.createGain(); src.connect(t.gain).connect(ctx.destination);}catch(e){t.gain=null;} }
+  if(f===BED) el.loop=true;
+  el.addEventListener('ended',()=>{t.playing=false;});
+  return tracks[f]=t;
+}
+/* iOS only lets a sound start without a tap if it has played once from a tap: play every file silently now */
+function prime(){
+  if(ctx&&ctx.state!=='running') ctx.resume();
+  Object.keys(MEDIA).filter(f=>f.endsWith('.mp3')&&urls[f]).forEach(f=>{
+    const t=track(f); setLevel(t,0,0); t.el.muted=true;
+    const p=t.el.play(); const stop=()=>{ if(!t.playing){ t.el.pause(); try{t.el.currentTime=0;}catch(e){} } t.el.muted=false; };
+    if(p&&p.then) p.then(stop,stop); else stop();
+  });
+  if(urls['1-minute-timer-circus-720p.mp4']){ vid.src=urls['1-minute-timer-circus-720p.mp4']; const p=vid.play(); const s=()=>{vid.pause();}; if(p&&p.then)p.then(s,s); }
+}
+function setLevel(t,g,dur,stopAfter){
+  const tok=++t.tok;
+  if(t.gain){ const now=ctx.currentTime, p=t.gain.gain, cur=p.value; p.cancelScheduledValues(now); p.setValueAtTime(cur,now); if(dur>0) p.linearRampToValueAtTime(g,now+dur); else p.setValueAtTime(g,now); }
+  else { const from=t.el.volume, t0=performance.now(); const step=()=>{ if(tok!==t.tok) return; const k=dur>0?Math.min(1,(performance.now()-t0)/(dur*1000)):1; t.el.volume=from+(g-from)*k; if(k<1) requestAnimationFrame(step); }; step(); }
+  if(stopAfter) setTimeout(()=>{ if(tok===t.tok){ t.el.pause(); t.playing=false; } }, dur*1000+30);
+}
+function play(f,db){
+  const t=track(f); if(!urls[f]) return null;
+  if(ctx&&ctx.state!=='running') ctx.resume();
+  try{t.el.currentTime=0;}catch(e){}
+  t.el.muted=false; setLevel(t,dbToG(db||0),0);
+  const p=t.el.play(); if(p&&p.catch) p.catch(()=>{});
+  t.playing=true; return t;
+}
+function fadeOutFile(f,dur){ const t=tracks[f]; if(t&&t.playing) setLevel(t,0,dur,true); }
+function fadeChan(ch,dur){ const f=chans[ch]; if(f){ fadeOutFile(f,dur); delete chans[ch]; } }
+function bed(level,dur){
+  const t=track(BED);
+  if(level==='off'){ fadeOutFile(BED,dur); return; }
+  if(!t.playing) play(BED,-99);
+  setLevel(t,dbToG(level),dur);
+}
+
+/* screen */
+let front=bgA, cur=null;
+function tvHtml(k){
+  const logo=urls[LOGO]?`<img class="logo" src="${urls[LOGO]}" alt="">`:`<div class="t1">${esc(tTitle())}</div>`;
+  if(k==='@title') return `${logo}<div class="vs"><b class="ta">${esc(tA())}</b><i>vs</i><b class="tb">${esc(tB())}</b></div>`;
+  if(k==='@scores') return `<div class="t1" style="font-size:9cqh">Scoreboard</div><div class="board"><div class="ta">${esc(tA())}<strong>${T.sa}</strong></div><div class="tb">${esc(tB())}<strong>${T.sb}</strong></div></div>`;
+  if(k==='@winner'){
+    const small=urls[LOGO]?`<img class="small" src="${urls[LOGO]}" alt="">`:'';
+    if(T.sa===T.sb) return `${small}<div class="t1">It's a draw!</div><div class="sub">${pts(T.sa)} each</div>`;
+    const a=T.sa>T.sb; return `${small}<div class="sub" style="margin:1cqh 0 0">And the winner is</div><div class="win ${a?'ta':'tb'}">${esc(a?tA():tB())}</div><div class="sub" style="margin:0">${pts(Math.max(T.sa,T.sb))} to ${Math.min(T.sa,T.sb)}</div>`; }
+  return '';
+}
+function showBg(k,dur){
+  if(k===cur) return; cur=k;
+  if(k&&k[0]==='@'){
+    card.innerHTML=tvHtml(k); card.style.transitionDuration=dur+'s'; card.style.opacity=1;
+    [bgA,bgB].forEach(el=>{el.style.transitionDuration=dur+'s'; el.style.opacity=0;});
+    return;
+  }
+  card.style.transitionDuration=dur+'s'; card.style.opacity=0;
+  const back=front===bgA?bgB:bgA;
+  if(k&&urls[k]){
+    back.src=urls[k]; back.style.transitionDuration=dur+'s'; back.style.zIndex=1; front.style.zIndex=0;
+    requestAnimationFrame(()=>{ back.style.opacity=1; });
+    const old=front; setTimeout(()=>{ if(front!==old){ old.style.transitionDuration='0s'; old.style.opacity=0; } }, dur*1000+40);
+    front=back;
+  } else { front.style.transitionDuration=dur+'s'; front.style.opacity=0; }
+}
+function showOv(f,dur){ if(f&&urls[f]){ ov.style.transitionDuration='0s'; ov.src=urls[f]; ov.style.opacity=1; } else { ov.style.transitionDuration=dur+'s'; ov.style.opacity=0; } }
+function setScores(on){ scoresOn=on; if(on) sc.innerHTML=tvHtml('@scores'); sc.style.opacity=on?1:0; $('scoresBtn').classList.toggle('on',on); pushState(); }
+teamHooks.push(()=>{ if(cur&&cur[0]==='@') card.innerHTML=tvHtml(cur); if(scoresOn) sc.innerHTML=tvHtml('@scores'); drawTeamsEd(); pushState(); });
+
+/* firing */
+function fire(i){
+  const c=C[i]; if(!c) return;
+  if(c.bed!==undefined) bed(c.bed, c.bedFade!==undefined?c.bedFade:3);
+  if(c.fadeOut) c.fadeOut.forEach(ch=>fadeChan(ch,3));
+  if(c.play){
+    const same=chans[c.ch]===c.play && tracks[c.play] && tracks[c.play].playing;
+    if(!(c.keepIfPlaying&&same)){ if(chans[c.ch]&&chans[c.ch]!==c.play) fadeOutFile(chans[c.ch],.15); play(c.play,0); chans[c.ch]=c.play; }
+  }
+  if(c.bg!==undefined) showBg(c.bg, c.bgFade||0);
+  if(c.ov!==undefined) showOv(c.ov, c.ovFade||0); else if(c.bg!==undefined && c.bg!==SH) showOv(null,c.bgFade||0);
+  if(c.video&&urls[c.video]){ vid.src=urls[c.video]; try{vid.currentTime=0;}catch(e){} vid.style.transitionDuration='.3s'; vid.style.opacity=1; const p=vid.play(); if(p&&p.catch) p.catch(()=>{}); }
+  if(c.stopVideo){ vid.style.transitionDuration='3s'; vid.style.opacity=0; setTimeout(()=>vid.pause(),3000); }
+  if(c.later){ const [s,act]=c.later; timers.push(setTimeout(()=>{ if(act.bed!==undefined) bed(act.bed,3); }, s*1000)); }
+  if(scoresOn) setScores(false);
+  fired.add(i); last=i; next=i+1;
+  renderList(); updateInfo();
+}
+vid.addEventListener('ended',()=>{ vid.style.transitionDuration='.5s'; vid.style.opacity=0; });
+function fadeAll(){ timers.forEach(clearTimeout); timers=[]; Object.values(tracks).forEach(t=>{ if(t.playing) setLevel(t,0,2,true); }); for(const k in chans) delete chans[k]; vid.pause(); pushState(); }
+const go=()=>{ if(stage==='ready'&&next<C.length) fire(next); };
+const skip=()=>{ const g=C[next]&&C[next].g; let j=next; while(C[j]&&C[j].g===g) j++; next=j; renderList(); updateInfo(); };
+const setNext=i=>{ next=Math.max(0,Math.min(C.length,i)); renderList(); updateInfo(); };
+
+/* panel */
+function updateInfo(){
+  const c=C[next];
+  $('pos').textContent = c ? `Next · cue ${next+1} of ${C.length} · ${c.g}` : 'End of the show';
+  $('nextName').textContent = c ? c.n : 'All cues done';
+  $('nextDesc').textContent = c ? c.d : 'Use Cues & teams to jump back to any cue.';
+  $('go').disabled = !c || stage!=='ready';
+  pushState();
+}
+function nowPlaying(){ for(const ch of ['game','timer','win','intro']){ const f=chans[ch], t=f&&tracks[f]; if(t&&t.playing&&!t.el.paused&&t.el.duration) return t; } return null; }
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+let nowTxt='', nowPct=0;
+setInterval(()=>{
+  const t=nowPlaying();
+  if(!t){ nowTxt=last>=0?`Last: ${C[last].n}`:'Nothing playing'; nowPct=0; if(!$('nowLine').querySelector('.warn')) $('nowLine').textContent=nowTxt; }
+  else { const nm=t.f.replace(/\.mp3$/,''), left=fmt(t.el.duration-t.el.currentTime); nowTxt=`Playing ${nm} · ${left} left`; nowPct=t.el.currentTime/t.el.duration; $('nowLine').innerHTML=`Playing <b>${esc(nm)}</b> · ${left} left`; }
+  $('meterFill').style.width=(100*nowPct)+'%';
+  pushState();
+},500);
+function renderList(){
+  let h='', g='';
+  C.forEach((c,i)=>{
+    if(c.g!==g){ g=c.g; h+=`<div class="gh">${esc(g)}${c.skippable?'<small>optional</small>':''}</div>`; }
+    h+=`<button class="cue${i===next?' next':''}${fired.has(i)?' done':''}" data-i="${i}"><span>${i+1}</span><div>${esc(c.n)}<em>${esc(c.d)}</em></div></button>`;
+  });
+  $('cueList').innerHTML=h;
+}
+function drawTeamsEd(){
+  const f=document.activeElement;
+  if(f!==$('iTitle')) $('iTitle').value=T.title; if(f!==$('iA')) $('iA').value=T.a; if(f!==$('iB')) $('iB').value=T.b;
+  $('iSA').textContent=T.sa; $('iSB').textContent=T.sb;
+}
+$('iTitle').addEventListener('input',e=>setTeams({title:e.target.value}));
+$('iA').addEventListener('input',e=>setTeams({a:e.target.value}));
+$('iB').addEventListener('input',e=>setTeams({b:e.target.value}));
+document.querySelectorAll('.trow button').forEach(b=>b.addEventListener('click',()=>{const k='s'+b.dataset.t; setTeams({[k]:T[k]+(+b.dataset.d)});}));
+$('cueList').addEventListener('click',e=>{ const b=e.target.closest('button[data-i]'); if(b){ setNext(+b.dataset.i); closeList(); } });
+$('skipBtn').addEventListener('click',()=>{ skip(); closeList(); });
+$('closeBtn').addEventListener('click',closeList);
+function openList(){ renderList(); drawTeamsEd(); $('drawer').classList.add('open'); }
+function closeList(){ $('drawer').classList.remove('open'); if(document.activeElement) document.activeElement.blur(); }
+$('drawer').addEventListener('click',e=>{ if(e.target.id==='drawer') closeList(); });
+$('go').addEventListener('click',go); $('go2').addEventListener('click',go);
+$('stop').addEventListener('click',fadeAll);
+$('scoresBtn').addEventListener('click',()=>setScores(!scoresOn));
+$('listBtn').addEventListener('click',openList);
+$('hideBtn').addEventListener('click',()=>document.body.classList.add('hidden'));
+$('showBtn').addEventListener('click',()=>document.body.classList.remove('hidden'));
+document.addEventListener('keydown',e=>{
+  if(stage!=='ready'||/INPUT/.test(document.activeElement&&document.activeElement.tagName)) return;
+  if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); go(); }
+  else if(e.code==='Escape'){ if($('drawer').classList.contains('open')) closeList(); else fadeAll(); }
+  else if(e.code==='ArrowDown') setNext(next+1);
+  else if(e.code==='ArrowUp') setNext(next-1);
+  else if(e.key==='h'||e.key==='H') document.body.classList.toggle('hidden');
+  else if(e.key==='s'||e.key==='S') setScores(!scoresOn);
+});
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&ctx&&ctx.state!=='running') ctx.resume(); });
+drawTeamsEd(); updateInfo();
+
+/* phone remote link: the iPad shares its state as presence; the phone's presence carries its commands */
+function pushState(){
+  if(!room) return;
+  const c=C[next];
+  const s={role:'show',code,ready:stage==='ready',ack:acks,next,total:C.length,nn:c?c.n:'All cues done',nd:c?c.d:'',card:c?c.card:'winner',now:nowTxt,pct:Math.round(nowPct*1000)/1000,scores:scoresOn,teams:T};
+  const j=JSON.stringify(s); if(j===lastPush) return; lastPush=j;
+  room.presence({show:s}).catch(()=>{});
+}
+function onRemoteCmd(rid,cmds){
+  let did=false;
+  for(const m of cmds){
+    if(!m||typeof m.s!=='number'||m.s<=(acks[rid]||0)) continue;
+    acks[rid]=m.s; did=true;
+    if(m.t==='go') go();
+    else if(m.t==='stop') fadeAll();
+    else if(m.t==='skip') skip();
+    else if(m.t==='back') setNext(next-1);
+    else if(m.t==='jump') setNext(+m.a||0);
+    else if(m.t==='scores') setScores(!!m.a);
+  }
+  if(did){ const ks=Object.keys(acks); if(ks.length>6) delete acks[ks[0]]; pushState(); }
+}
+(async()=>{
+  room=await openLink('show',code);
+  if(!room){ $('remoteState').textContent='not available on this device'; return; }
+  room.onPeers(ch=>{
+    let n=0;
+    for(const p of ch.peers){
+      const r=p.presence&&p.presence.remote; if(!r||r.code!==code||p.sameTab) continue;
+      n++;
+      if(r.teams&&typeof r.teams==='object') setTeams({v:+r.teams.v||0,title:r.teams.title,a:r.teams.a,b:r.teams.b,sa:+r.teams.sa||0,sb:+r.teams.sb||0},true);
+      if(Array.isArray(r.cmds)&&typeof r.rid==='string') onRemoteCmd(r.rid.slice(0,20),r.cmds.slice(0,12));
+    }
+    $('remoteState').textContent=n?'phone connected':'not connected';
+  });
+  lastPush=''; pushState();
+})();
+}
+
+/* ================================================================ */
+/* =========================== REMOTE ============================= */
+/* ================================================================ */
+function startRemote(){
+document.body.className='remote';
+$('showView').classList.add('hide'); $('remote').classList.remove('hide');
+let code=lsGet('gs-rcode')||'', rid=lsGet('gs-rid'); if(!rid){ rid=Math.random().toString(36).slice(2,12); lsSet('gs-rid',rid); }
+let room=null, show=null, cmds=[], seq=Date.now();
+const tok=h=>h.replace(/\{A\}/g,`<span class="tn a">${esc(tA())}</span>`).replace(/\{B\}/g,`<span class="tn b">${esc(tB())}</span>`).replace(/\{TITLE\}/g,esc(tTitle()));
+const done=lsGet('gs-done')||{};
+function drawCards(){
+  $('chips').innerHTML=CARDS.map(g=>`<a href="#remote" data-c="${g.id}">${esc(g.t)}</a>`).join('');
+  $('cards').innerHTML=CARDS.map(g=>`<section class="box cc" id="c-${g.id}"><div class="num">${g.n}</div><h2>${esc(g.t)}</h2>${tok(g.html)}</section>`).join('');
+  document.querySelectorAll('ol.q').forEach(ol=>[...ol.querySelectorAll('button')].forEach((b,i)=>{ const id=ol.dataset.k+'-'+i; if(done[id]) b.classList.add('done');
+    b.addEventListener('click',()=>{ b.classList.toggle('done'); done[id]=b.classList.contains('done'); lsSet('gs-done',done); }); }));
+  curCard=''; markCard();
+}
+$('chips').addEventListener('click',e=>{ const a=e.target.closest('a[data-c]'); if(!a) return; e.preventDefault(); $('c-'+a.dataset.c).scrollIntoView({behavior:'smooth'}); });
+let curCard='';
+function markCard(){
+  const id=show&&show.card; document.querySelectorAll('section.cc').forEach(s=>s.classList.toggle('cur',s.id==='c-'+id));
+  document.querySelectorAll('#chips a').forEach(a=>a.classList.toggle('cur',a.dataset.c===id));
+  if(id&&id!==curCard){ curCard=id; const a=document.querySelector(`#chips a[data-c="${id}"]`); if(a&&a.parentNode) a.parentNode.scrollTo({left:a.offsetLeft-20,behavior:'smooth'}); }
+}
+function drawTeams(){
+  const f=document.activeElement;
+  if(f!==$('rTitleIn')) $('rTitleIn').value=T.title; if(f!==$('rA')) $('rA').value=T.a; if(f!==$('rB')) $('rB').value=T.b;
+  $('sbA').textContent=tA(); $('sbB').textContent=tB(); $('sA').textContent=T.sa; $('sB').textContent=T.sb;
+}
+let cardTimer=0, lastNames='';
+teamHooks.push(()=>{ drawTeams(); const nm=T.a+'|'+T.b+'|'+T.title; if(nm!==lastNames){ lastNames=nm; clearTimeout(cardTimer); cardTimer=setTimeout(()=>{ const y=scrollY; drawCards(); scrollTo(0,y); },500); } pushRemote(); });
+$('rTitleIn').addEventListener('input',e=>setTeams({title:e.target.value}));
+$('rA').addEventListener('input',e=>setTeams({a:e.target.value}));
+$('rB').addEventListener('input',e=>setTeams({b:e.target.value}));
+document.querySelectorAll('#scoreBar button').forEach(b=>b.addEventListener('click',()=>{const k='s'+b.dataset.t; setTeams({[k]:T[k]+(+b.dataset.d)});}));
+let armed=false;
+$('rReset').addEventListener('click',()=>{ if(!armed){ armed=true; $('rReset').textContent='Tap again to reset'; setTimeout(()=>{armed=false;$('rReset').textContent='Reset scores';},3000); return; }
+  armed=false; $('rReset').textContent='Reset scores'; setTeams({sa:0,sb:0}); for(const k in done) delete done[k]; lsSet('gs-done',done); drawCards(); });
+function drawPair(){ $('pairBox').classList.toggle('hide',!!code); $('rCode').value=code; }
+$('rPair').addEventListener('click',()=>{ const v=$('rCode').value.replace(/\D/g,''); if(v.length!==4){ $('rCode').focus(); return; } lsSet('gs-rcode',v); location.reload(); });
+$('rReconnect').addEventListener('click',()=>{ $('pairBox').classList.remove('hide'); $('pairBox').scrollIntoView({behavior:'smooth'}); $('rCode').focus(); });
+function pushRemote(){ if(!room||!code) return; room.presence({remote:{code,rid,cmds:cmds.map(({s,t,a})=>a===undefined?{s,t}:{s,t,a}),teams:T}}).catch(()=>{}); }
+function send(t,a){
+  if(!room){ msg('Remote control isn’t available here. Use the iPad’s own buttons.'); return; }
+  if(!show){ msg('Not connected to the show iPad yet.'); return; }
+  const m={s:++seq,t,at:Date.now()}; if(a!==undefined) m.a=a;
+  cmds.push(m); if(cmds.length>10) cmds.shift(); pushRemote(); msg('Sending…');
+}
+setInterval(()=>{ const n=Date.now(), before=cmds.length; cmds=cmds.filter(m=>n-m.at<=6000); if(cmds.length!==before){ msg('That didn’t reach the iPad. Check it’s awake and online.'); pushRemote(); } },1000);
+function msg(t){ $('rMsg').textContent=t; }
+$('rGo').addEventListener('click',()=>send('go'));
+$('rBack').addEventListener('click',()=>send('back'));
+$('rSkip').addEventListener('click',()=>send('skip'));
+$('rStop').addEventListener('click',()=>send('stop'));
+$('rScores').addEventListener('click',()=>send('scores',!(show&&show.scores)));
+$('rList').innerHTML=(()=>{ let h='',g=''; C.forEach((c,i)=>{ if(c.g!==g){g=c.g;h+=`<div class="gh">${esc(g)}</div>`;} h+=`<button class="cue" data-i="${i}"><span>${i+1}</span><div>${esc(c.n)}<em>${esc(c.d)}</em></div></button>`; }); return h; })();
+$('rList').addEventListener('click',e=>{ const b=e.target.closest('button[data-i]'); if(b){ send('jump',+b.dataset.i); b.closest('details').open=false; } });
+function status(){
+  const p=$('rPill');
+  if(!code){ p.className='pill'; p.textContent='Enter the iPad code'; }
+  else if(!room){ p.className='pill wait'; p.textContent='Connecting'; }
+  else if(show&&show.ready){ p.className='pill ok'; p.textContent='Connected to iPad'; }
+  else if(show){ p.className='pill wait'; p.textContent='iPad found: tap Begin on it'; }
+  else { p.className='pill wait'; p.textContent='Looking for the iPad'; }
+  $('rGo').disabled=!(show&&show.ready);
+  if(show){ $('rPos').textContent=`Next · cue ${(+show.next||0)+1} of ${+show.total||C.length}`; $('rNext').textContent=String(show.nn||''); $('rDesc').textContent=String(show.nd||''); $('rNow').textContent=String(show.now||''); $('rMeter').style.width=(100*Math.min(1,Math.max(0,+show.pct||0)))+'%'; $('rScores').classList.toggle('on',!!show.scores); }
+  else { $('rPos').textContent='Next'; $('rNext').textContent='Waiting for the iPad'; $('rDesc').textContent='Open the show on the iPad and tap Load the show.'; $('rNow').textContent=''; $('rMeter').style.width='0'; }
+  markCard();
+}
+drawTeams(); drawCards(); drawPair(); status(); lastNames=T.a+'|'+T.b+'|'+T.title;
+(async()=>{
+  room=await openLink('remote',code);
+  drawPair(); status();
+  if(!room){ if(code){ $('rPill').textContent='Link unavailable'; msg('Couldn’t reach the link service. Cue cards and scores still work here.'); } return; }
+  room.onPeers(ch=>{
+    let s=null;
+    for(const p of ch.peers){ const x=p.presence&&p.presence.show; if(x&&x.code===code&&!p.sameTab){ s=x; break; } }
+    show=s;
+    if(s){
+      if(s.teams&&typeof s.teams==='object') setTeams({v:+s.teams.v||0,title:s.teams.title,a:s.teams.a,b:s.teams.b,sa:+s.teams.sa||0,sb:+s.teams.sb||0},true);
+      const a=s.ack&&+s.ack[rid]||0; const before=cmds.length; cmds=cmds.filter(m=>m.s>a); if(before&&!cmds.length) msg('Done'); if(cmds.length!==before) pushRemote();
+    }
+    status();
+  });
+  pushRemote();
+})();
+}
+
+if(IS_REMOTE) startRemote(); else startShow();
+window.addEventListener('hashchange',()=>{ if((location.hash==='#remote')!==IS_REMOTE) location.reload(); });
+}
+</script>
+</body>
+</html>
