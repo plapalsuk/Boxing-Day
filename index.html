@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bonanza">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="media/icon-180.png">
 <title>Boxing Day Bonanza</title>
 <meta name="claude:search" content="A show-control console for a live two-team Christmas party game show. On a tablet mirrored to a TV it shows the 16:9 TV picture with holding screens, picture clues, a scoreboard and a winner screen, and plays the show's music in order from a big GO button. Opened with #remote on a phone it becomes the host remote: GO, scores, team names and host cue cards with every game's script and questions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -178,7 +184,7 @@ ol.q.spare button::before{color:var(--dim)}
     <div class="col left">
       <button class="sm stop" id="stop" title="Fade out all sound (Esc)">Fade all sound</button>
       <div class="grid2"><button class="sm" id="scoresBtn">Scores</button><button class="sm" id="listBtn">Cues &amp; teams</button></div>
-      <button class="sm" id="hideBtn" title="Hide this panel (H)">Hide panel</button>
+      <div class="grid2"><button class="sm" id="hideBtn" title="Hide this panel (H)">Hide panel</button><button class="sm" id="fsBtn">Full screen</button></div>
     </div>
     <div id="info">
       <div class="lbl" id="pos">Next</div>
@@ -216,6 +222,7 @@ ol.q.spare button::before{color:var(--dim)}
     <li>Turn the iPad's volume up and connect it to the TV with Screen Mirroring.</li>
     <li>Set Settings › Display &amp; Brightness › Auto-Lock to Never for the night.</li>
     <li>Hold the iPad in landscape. GO plays the next cue.</li>
+    <li>No browser bar: in Safari tap Share › Add to Home Screen, then open Bonanza from the Home Screen (Chrome: Share › Add to Home Screen too).</li>
     <li>Hosting from a phone? <a href="#remote">Open the phone remote</a> on the phone instead (same link, ending #remote).</li>
     <li>Don't reload during the show, or it will need to download again.</li>
   </ul>
@@ -529,7 +536,7 @@ $('loadBtn').addEventListener('click', async()=>{
     stage='loaded'; $('loadBtn').disabled=false; $('loadBtn').textContent='Tap to begin';
     $('progTxt').textContent=missing.length?'Loaded, but some files are missing: '+missing.join(', '):'Everything is loaded.';
   } else if(stage==='loaded'){
-    stage='ready'; prime();
+    stage='ready'; prime(); goFull();
     try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
     $('loader').style.display='none'; $('go').disabled=false;
     if(missing.length) $('nowLine').innerHTML='<span class="warn">Missing: '+missing.map(esc).join(', ')+'</span>';
@@ -716,6 +723,15 @@ $('go').addEventListener('click',go); $('go2').addEventListener('click',go);
 $('stop').addEventListener('click',fadeAll);
 $('scoresBtn').addEventListener('click',()=>setScores(!scoresOn));
 $('listBtn').addEventListener('click',openList);
+function fsEl(){ return document.fullscreenElement||document.webkitFullscreenElement; }
+function goFull(){ const d=document.documentElement, f=d.requestFullscreen||d.webkitRequestFullscreen; if(!f||fsEl()) return; try{ const p=f.call(d); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+function exitFull(){ const f=document.exitFullscreen||document.webkitExitFullscreen; if(f) try{ const p=f.call(document); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+const fsOk=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const standalone=(window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone;
+if(!fsOk||standalone) $('fsBtn').style.display='none';
+const fsLabel=()=>{ $('fsBtn').textContent=fsEl()?'Exit full screen':'Full screen'; };
+document.addEventListener('fullscreenchange',fsLabel); document.addEventListener('webkitfullscreenchange',fsLabel);
+$('fsBtn').addEventListener('click',()=>{ if(fsEl()) exitFull(); else goFull(); });
 $('hideBtn').addEventListener('click',()=>document.body.classList.add('hidden'));
 $('showBtn').addEventListener('click',()=>document.body.classList.remove('hidden'));
 document.addEventListener('keydown',e=>{
