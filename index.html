@@ -198,6 +198,7 @@ ol.q.spare button::before{color:var(--dim)}
     <div class="trow"><i class="ta"></i><input id="iA" maxlength="28" aria-label="Team 1 name" autocomplete="off"><button data-t="a" data-d="-1" aria-label="Team 1 minus one">−</button><output id="iSA">0</output><button data-t="a" data-d="1" aria-label="Team 1 plus one">+</button></div>
     <div class="trow"><i class="tb"></i><input id="iB" maxlength="28" aria-label="Team 2 name" autocomplete="off"><button data-t="b" data-d="-1" aria-label="Team 2 minus one">−</button><output id="iSB">0</output><button data-t="b" data-d="1" aria-label="Team 2 plus one">+</button></div>
   </div>
+  <button class="sm stop" id="resetBtn" style="width:100%;margin-top:4px">Reset game</button>
   <div class="gh">Background music</div>
   <div class="trow"><i></i><span class="nowLine" id="iBv" style="align-self:center">100%</span><button data-bv="-1" aria-label="Background music quieter">−</button><output></output><button data-bv="1" aria-label="Background music louder">+</button></div>
   <div class="gh">Phone remote <small id="remoteState">not connected</small></div>
@@ -252,7 +253,7 @@ ol.q.spare button::before{color:var(--dim)}
         <label>Team 2 (green)<input id="rB" maxlength="28" autocomplete="off"></label>
         <label>Show name (used in the host script)<input id="rTitleIn" maxlength="40" autocomplete="off"></label>
       </div>
-      <div class="rowbtn"><button class="sm" id="rReset">Reset scores</button><button class="sm" id="rReconnect">Change iPad code</button></div>
+      <div class="rowbtn"><button class="sm stop" id="rReset">Reset game</button><button class="sm" id="rReconnect">Change iPad code</button></div>
     </div>
   </main>
   <nav class="chips"><div class="scroll" id="chips"></div></nav>
@@ -658,6 +659,9 @@ function fire(i){
   renderList(); updateInfo();
 }
 vid.addEventListener('ended',()=>{ vid.style.transitionDuration='.5s'; vid.style.opacity=0; });
+let rArmed=false;
+function resetGame(){ fadeAll(); setTeams({sa:0,sb:0}); fired.clear(); last=-1; setScores(false); cur=null; showBg(null,1); showOv(null,1); vid.style.opacity=0; setNext(0); }
+$('resetBtn').addEventListener('click',()=>{ const b=$('resetBtn'); if(!rArmed){ rArmed=true; b.textContent='Tap again: back to the start, scores to 0'; setTimeout(()=>{rArmed=false;b.textContent='Reset game';},4000); return; } rArmed=false; b.textContent='Reset game'; resetGame(); closeList(); });
 function fadeAll(){ timers.forEach(clearTimeout); timers=[]; ['intro','game','timer','win'].forEach(ch=>fadeChan(ch,2)); bed('off',2); vid.pause(); pushState(); }
 const go=()=>{ if(stage==='ready'&&next<C.length) fire(next); };
 const skip=()=>{ const g=C[next]&&C[next].g; let j=next; while(C[j]&&C[j].g===g) j++; next=j; renderList(); updateInfo(); };
@@ -742,6 +746,7 @@ function onRemoteCmd(rid,cmds){
     else if(m.t==='skip') skip();
     else if(m.t==='back') setNext(next-1);
     else if(m.t==='jump') setNext(+m.a||0);
+    else if(m.t==='reset') resetGame();
     else if(m.t==='fire'){ setNext(+m.a||0); go(); }
     else if(m.t==='stopch'){ if(['game','timer','win','intro'].includes(m.a)) fadeChan(m.a,.4); pushState(); }
     else if(m.t==='scores') setScores(!!m.a);
@@ -804,8 +809,8 @@ $('rA').addEventListener('input',e=>setTeams({a:e.target.value}));
 $('rB').addEventListener('input',e=>setTeams({b:e.target.value}));
 document.querySelectorAll('#scoreBar button').forEach(b=>b.addEventListener('click',()=>{const k='s'+b.dataset.t; setTeams({[k]:T[k]+(+b.dataset.d)});}));
 let armed=false;
-$('rReset').addEventListener('click',()=>{ if(!armed){ armed=true; $('rReset').textContent='Tap again to reset'; setTimeout(()=>{armed=false;$('rReset').textContent='Reset scores';},3000); return; }
-  armed=false; $('rReset').textContent='Reset scores'; setTeams({sa:0,sb:0}); for(const k in done) delete done[k]; lsSet('gs-done',done); drawCards(); });
+$('rReset').addEventListener('click',()=>{ if(!armed){ armed=true; $('rReset').textContent='Tap again: back to the start, scores to 0'; setTimeout(()=>{armed=false;$('rReset').textContent='Reset game';},4000); return; }
+  armed=false; $('rReset').textContent='Reset game'; setTeams({sa:0,sb:0}); for(const k in done) delete done[k]; lsSet('gs-done',done); drawCards(); if(show) send('reset'); });
 function drawPair(){ $('pairBox').classList.toggle('hide',!!code); $('rCode').value=code; }
 $('rPair').addEventListener('click',()=>{ const v=$('rCode').value.replace(/\D/g,''); if(v.length!==4){ $('rCode').focus(); return; } lsSet('gs-rcode',v); location.reload(); });
 $('rReconnect').addEventListener('click',()=>{ $('pairBox').classList.remove('hide'); $('pairBox').scrollIntoView({behavior:'smooth'}); $('rCode').focus(); });
